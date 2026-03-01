@@ -150,9 +150,9 @@ See [sidetone/README.md](sidetone/README.md) for build instructions per platform
 
 ## Web Configurator
 
-Open `web/index.html` directly in Chrome or Edge (no server required).
-Click **Connect Device**, select the KeyBridge serial port, and adjust settings
-from the browser.
+The configurator is hosted at **[pd2um.codeberg.page/keybridge](https://pd2um.codeberg.page/keybridge/)** — open it in Chrome or Edge, click **Connect Device**, select the KeyBridge serial port, and adjust settings from the browser.
+
+You can also run it offline: open `web/index.html` directly from the repository folder in Chrome or Edge — no server or internet connection required.
 
 Capabilities:
 
