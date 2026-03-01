@@ -17,13 +17,28 @@ use std::thread;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, StreamConfig};
-use rdev::{listen, Event, EventType, Key};
+use rdev::{listen, Event, EventType, Key, Button};
 
 // Shared state between key-event thread and audio callback — atomics only.
 static DIT_ON: AtomicBool = AtomicBool::new(false);
 static DAH_ON: AtomicBool = AtomicBool::new(false);
 
-// ── key name helpers ────────────────────────────────────────────────────────
+// ── trigger type ─────────────────────────────────────────────────────────────
+
+#[derive(Clone, PartialEq)]
+enum Trigger {
+    Key(Key),
+    Button(Button),
+}
+
+fn trigger_from_str(s: &str) -> Trigger {
+    match s.to_lowercase().as_str() {
+        "mouse1" | "lmb" | "left"   => Trigger::Button(Button::Left),
+        "mouse2" | "rmb" | "right"  => Trigger::Button(Button::Right),
+        "mouse3" | "mmb" | "middle" => Trigger::Button(Button::Middle),
+        _                           => Trigger::Key(key_from_str(s)),
+    }
+}
 
 fn key_from_str(s: &str) -> Key {
     match s.to_lowercase().as_str() {
@@ -170,10 +185,11 @@ fn main() {
                 println!("  --vol PCT   volume 0-100 (default 50)");
                 println!("  --dit KEY   dit key (default z)");
                 println!("  --dah KEY   dah key (default x)");
-                println!("\n  Keys: a-z, 0-9, f1-f12, space, enter, tab, backspace, esc,");
+                println!("  Keys: a-z, 0-9, f1-f12, space, enter, tab, backspace, esc,");
                 println!("        delete, insert, home, end, pageup, pagedown, capslock,");
                 println!("        up, down, left, right,  ` - = [ ] \\ ; ' , . /");
                 println!("        kp0-kp9, kpenter, kp+ kp- kp* kp/ kpdel");
+                println!("  Mouse: mouse1/lmb/left  mouse2/rmb/right  mouse3/mmb/middle");
                 std::process::exit(0);
             }
             _ => {}
@@ -181,8 +197,8 @@ fn main() {
         i += 1;
     }
 
-    let dit_key = key_from_str(&dit_s);
-    let dah_key = key_from_str(&dah_s);
+    let dit = trigger_from_str(&dit_s);
+    let dah = trigger_from_str(&dah_s);
 
     println!("sidetone  {} Hz  {}%  (dit='{}' dah='{}')",
         freq as u32, (vol * 100.0) as u32, dit_s, dah_s);
@@ -192,11 +208,23 @@ fn main() {
     thread::spawn(move || run_audio(freq, vol));
 
     listen(move |event: Event| {
-        match event.event_type {
-            EventType::KeyPress(k)   if k == dit_key => DIT_ON.store(true,  Ordering::Release),
-            EventType::KeyRelease(k) if k == dit_key => DIT_ON.store(false, Ordering::Release),
-            EventType::KeyPress(k)   if k == dah_key => DAH_ON.store(true,  Ordering::Release),
-            EventType::KeyRelease(k) if k == dah_key => DAH_ON.store(false, Ordering::Release),
+        match &event.event_type {
+            EventType::KeyPress(k)      => {
+                if dit == Trigger::Key(*k) { DIT_ON.store(true,  Ordering::Release); }
+                if dah == Trigger::Key(*k) { DAH_ON.store(true,  Ordering::Release); }
+            }
+            EventType::KeyRelease(k)    => {
+                if dit == Trigger::Key(*k) { DIT_ON.store(false, Ordering::Release); }
+                if dah == Trigger::Key(*k) { DAH_ON.store(false, Ordering::Release); }
+            }
+            EventType::ButtonPress(b)   => {
+                if dit == Trigger::Button(*b) { DIT_ON.store(true,  Ordering::Release); }
+                if dah == Trigger::Button(*b) { DAH_ON.store(true,  Ordering::Release); }
+            }
+            EventType::ButtonRelease(b) => {
+                if dit == Trigger::Button(*b) { DIT_ON.store(false, Ordering::Release); }
+                if dah == Trigger::Button(*b) { DAH_ON.store(false, Ordering::Release); }
+            }
             _ => {}
         }
     }).unwrap_or_else(|e| {
