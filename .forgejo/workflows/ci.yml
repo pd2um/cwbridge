@@ -220,16 +220,26 @@ jobs:
     steps:
       - uses: actions/checkout@v3
 
+      - name: Download firmware artifact
+        uses: actions/download-artifact@v3
+        with:
+          name: firmware
+          path: dist/firmware
+
+      - name: Inject firmware into web/index.html
+        run: |
+          BIN=$(find dist/firmware -name 'firmware.bin' | head -1)
+          python3 tools/inject_firmware.py "$BIN" web/index.html
+
       - name: Deploy web/index.html to pages branch
         run: |
+          cp web/index.html /tmp/keybridge-index.html
           git config user.name "CI"
           git config user.email "pd2um@noreply.codeberg.org"
           git fetch origin pages || true
           git checkout pages 2>/dev/null || git checkout --orphan pages
           git rm -rf . --quiet 2>/dev/null || true
-          git checkout ${{ github.sha }} -- web/index.html
-          mv web/index.html index.html
-          rmdir web 2>/dev/null || true
+          cp /tmp/keybridge-index.html index.html
           git add index.html
           git diff --cached --quiet || git commit -m "pages: deploy ${{ github.ref_name }}"
           git push origin pages

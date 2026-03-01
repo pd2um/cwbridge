@@ -192,6 +192,7 @@
     <div class="conn-label" id="connLabel">Not connected</div>
     <div class="fw-version" id="fwVersion"></div>
     <span class="fw-prerelease" id="fwPreRelease" title="Pre-release build — not guaranteed compatible">pre-release</span>
+    <div class="fw-version" id="embeddedVerLabel" style="opacity:.5;margin-left:0"></div>
     <div class="hdr-actions">
         <span class="dirty-badge" id="dirtyBadge">Unsaved</span>
         <button class="btn btn-primary" id="applyBtn" onclick="applyAndSave()" disabled>Apply &amp; Save</button>
@@ -383,6 +384,7 @@
             <button class="btn" onclick="downloadFirmware()" id="btn-dl-fw" title="Download as .uf2 file">&#x2913; Download .uf2</button>
         </div>
         <p class="note" id="fw-embed-note" style="margin-top:6px"></p>
+        <p class="note" id="fw-update-notice" style="margin-top:4px;display:none"></p>
         <p class="note" id="fw-flash-status" style="margin-top:4px"></p>
     </div></div>
 </div>
@@ -749,6 +751,7 @@ function setConnState(on) {
         fwVer = ''; fwVerFull = '';
         var pr = ge('fwPreRelease');
         if (pr) pr.classList.remove('show');
+        _checkFwUpdate();
     }
 }
 
@@ -804,6 +807,7 @@ function handleLine(line) {
         if (el) el.textContent = 'fw v' + fwVer;
         var pr = ge('fwPreRelease');
         if (pr) pr.classList.remove('show');
+        _checkFwUpdate();
         return;
     }
 
@@ -1635,6 +1639,9 @@ function downloadFirmware() {
 window.addEventListener('load', function () {
     var note = ge('fw-embed-note');
     if (!note) return;
+    var embVer = (typeof _fwEmbeddedVer !== 'undefined' && _fwEmbeddedVer) ? _fwEmbeddedVer : '';
+    var lbl = ge('embeddedVerLabel');
+    if (lbl && embVer) lbl.textContent = '/ web v' + embVer;
     if (!_fwReady()) {
         note.textContent = 'No firmware embedded — build first.';
         note.style.color = 'var(--text-dim)';
@@ -1643,7 +1650,8 @@ window.addEventListener('load', function () {
     } else {
         var uf2Bytes = Math.round(_fwB64.length * 3 / 4);
         var binBytes = Math.round(uf2Bytes * 256 / 512);
-        note.textContent = '\u2713 Firmware embedded: ~' + Math.round(binBytes / 1024) + ' KB';
+        var verStr = embVer ? ' v' + embVer : '';
+        note.textContent = '\u2713 Firmware embedded:' + verStr + ' (~' + Math.round(binBytes / 1024) + ' KB)';
         note.style.color = 'var(--success)';
         if (!window.showDirectoryPicker) {
             var b1 = ge('btn-flash-fw');
@@ -1651,6 +1659,30 @@ window.addEventListener('load', function () {
         }
     }
 });
+
+function _semverLt(a, b) {
+    var pa = (a || '0.0.0').split('.').map(Number);
+    var pb = (b || '0.0.0').split('.').map(Number);
+    for (var i = 0; i < 3; i++) {
+        if ((pa[i]||0) < (pb[i]||0)) return true;
+        if ((pa[i]||0) > (pb[i]||0)) return false;
+    }
+    return false;
+}
+
+function _checkFwUpdate() {
+    var notice = ge('fw-update-notice');
+    if (!notice) return;
+    var embVer = (typeof _fwEmbeddedVer !== 'undefined' && _fwEmbeddedVer) ? _fwEmbeddedVer : '';
+    if (embVer && fwVer && _semverLt(fwVer, embVer)) {
+        notice.innerHTML = '\u26a1 Update available: device has v' + fwVer +
+            ', this page has v' + embVer + ' \u2014 click <strong>Flash firmware</strong> to update.';
+        notice.style.color = 'var(--warning)';
+        notice.style.display = '';
+    } else {
+        notice.style.display = 'none';
+    }
+}
 
 var consoleOpen = true;
 function toggleConsole() {
