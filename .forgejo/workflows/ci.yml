@@ -54,7 +54,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libxtst-dev libx11-dev
 
       - name: Set up Rust toolchain
-        run: rustup update stable && rustup default stable
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
       - name: Cache Cargo registry
         uses: actions/cache@v3
