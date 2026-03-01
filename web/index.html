@@ -371,12 +371,12 @@
     </div></div>
     <div class="section"><div class="section-title">Firmware update</div><div class="section-body">
         <p style="font-size:.83em;color:var(--text-dim);margin-bottom:12px">
-            Flashes the firmware directly over USB serial using the SAM-BA bootloader protocol &mdash; no driver, no drag-and-drop needed.
+            Writes the firmware directly to the XIAO UF2 boot disk &mdash; no driver needed.
         </p>
         <ol style="font-size:.83em;color:var(--text-dim);margin:0 0 12px;padding-left:1.3em;line-height:1.9">
-            <li>Click <strong>Flash firmware</strong>. If currently connected, the XIAO will enter bootloader mode automatically. Otherwise, double-press the XIAO reset button first.</li>
-            <li>A port-selection dialog appears &mdash; select the <code>XIAO-SAMD21</code> / <code>usbmodem&hellip;</code> port and click Connect.</li>
-            <li>Flashing starts automatically and the XIAO reboots when done.</li>
+            <li>Click <strong>Flash firmware</strong>. If currently connected, the XIAO will enter bootloader mode automatically. Otherwise, double-press the XIAO reset button first until the <em>Arduino</em> disk appears.</li>
+            <li>A folder-selection dialog appears &mdash; select the <strong>Arduino</strong> boot disk and click Open.</li>
+            <li>The firmware is written and the XIAO reboots automatically.</li>
         </ol>
         <div class="row-btns" style="margin-bottom:8px">
             <button class="btn btn-primary" onclick="flashFirmware()" id="btn-flash-fw">&#x26A1; Flash firmware</button>
@@ -1588,38 +1588,32 @@ async function flashFirmware() {
         await cmd('bootloader');
         await new Promise(function(ok){ setTimeout(ok, 500); });
         await disconnectSerial();
-        _fwStatus('Waiting for bootloader…', 'var(--text-dim)');
-        await new Promise(function(ok){ setTimeout(ok, 4000); });
-    } else {
-        _fwStatus('Double-press XIAO reset button, then select the bootloader port below.', 'var(--text-dim)');
+        _fwStatus('Waiting for Arduino boot disk…', 'var(--text-dim)');
+        await new Promise(function(ok){ setTimeout(ok, 3500); });
     }
 
-    // Let user pick the bootloader serial port (VID filter only; bootloader PID varies by variant)
-    var bootPort;
+    _fwStatus('Select the Arduino boot disk (the USB drive that appeared after reset)…', 'var(--text-dim)');
+
+    // Use File System Access API: user picks the Arduino boot disk, we write firmware.uf2 to it
+    var dir;
     try {
-        bootPort = await navigator.serial.requestPort(
-            { filters: [{ usbVendorId: 0x2886 }] }
-        );
+        dir = await window.showDirectoryPicker({ mode: 'readwrite' });
     } catch(e) {
         _fwStatus(e.name === 'AbortError'
-            ? 'Cancelled. If no port appeared, double-press the XIAO reset button first.'
-            : 'Port error: ' + e.message,
-                  'var(--text-dim)');
+            ? 'Cancelled. Double-press the XIAO reset button first, then try again.'
+            : 'Error: ' + e.message, 'var(--text-dim)');
         return;
     }
 
-    var fw = uf2ToBinary(_uf2Bytes());
-    _fwStatus('Connecting to bootloader…', 'var(--text-dim)');
     try {
-        await sambaFlashDevice(bootPort, fw.data, fw.startAddr, function(done, total, phase) {
-            var pct = total > 0 ? Math.round(done / total * 100) : 0;
-            _fwStatus(phase + '… ' + pct + '%', 'var(--text-dim)');
-        });
+        _fwStatus('Writing firmware.uf2…', 'var(--text-dim)');
+        var fh = await dir.getFileHandle('firmware.uf2', { create: true });
+        var writable = await fh.createWritable();
+        await writable.write(_uf2Bytes());
+        await writable.close();
         _fwStatus('\u2713 Done! XIAO is rebooting with the new firmware.', 'var(--success)');
     } catch(e) {
-        _fwStatus('Flash failed: ' + e.message +
-            (e.message.includes('SAM-BA') ? ' — Double-press the XIAO reset button and try again.' : ''),
-            'var(--danger)');
+        _fwStatus('Flash failed: ' + e.message, 'var(--danger)');
     }
 }
 
