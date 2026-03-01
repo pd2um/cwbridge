@@ -8,6 +8,15 @@ compatible with any CW training or logging application without special drivers.
 ![Platform](https://img.shields.io/badge/platform-SAMD21-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+## Quick Start
+
+1. Connect KeyBridge to your computer via USB.
+2. Open **[pd2um.codeberg.page/keybridge](https://pd2um.codeberg.page/keybridge/)** in Chrome or Edge.
+3. Click **Connect Device** and select the KeyBridge serial port.
+4. Adjust settings and click **Apply & Save**.
+
+That's it — no drivers, no software to install.
+
 ## Features
 
 - **USB HID emulation** — keyboard or mouse mode, configurable key assignments, modifier keys
