@@ -53,24 +53,22 @@ jobs:
           - name: linux-x64
             target: x86_64-unknown-linux-gnu
             apt: libasound2-dev libxtst-dev libx11-dev
-            cross: false
+            use_cross: false
           - name: windows-x64
             target: x86_64-pc-windows-gnu
             apt: libasound2-dev libxtst-dev libx11-dev gcc-mingw-w64-x86-64
-            cross: false
+            use_cross: false
           - name: linux-arm
             target: armv7-unknown-linux-gnueabihf
-            apt: libasound2-dev:armhf libxtst-dev:armhf libx11-dev:armhf gcc-arm-linux-gnueabihf
-            cross: true
+            apt: ""
+            use_cross: true
 
     steps:
       - uses: actions/checkout@v3
 
       - name: Install build dependencies
-        run: |
-          sudo dpkg --add-architecture armhf || true
-          sudo apt-get update
-          sudo apt-get install -y ${{ matrix.apt }}
+        if: matrix.apt != ''
+        run: sudo apt-get update && sudo apt-get install -y ${{ matrix.apt }}
 
       - name: Set up Rust toolchain
         run: |
@@ -80,12 +78,9 @@ jobs:
       - name: Add Rust target
         run: ~/.cargo/bin/rustup target add ${{ matrix.target }}
 
-      - name: Configure cross-linker for ARM
-        if: matrix.cross == true
-        run: |
-          mkdir -p sidetone/.cargo
-          printf '[target.armv7-unknown-linux-gnueabihf]\nlinker = "arm-linux-gnueabihf-gcc"\n' \
-            >> sidetone/.cargo/config.toml
+      - name: Install cross (ARM only)
+        if: matrix.use_cross == true
+        run: ~/.cargo/bin/cargo install cross
 
       - name: Cache Cargo registry
         uses: actions/cache@v3
@@ -97,7 +92,13 @@ jobs:
           key: cargo-${{ matrix.target }}-${{ hashFiles('sidetone/Cargo.lock') }}
           restore-keys: cargo-${{ matrix.target }}-
 
-      - name: Build sidetone
+      - name: Build sidetone (cross)
+        if: matrix.use_cross == true
+        working-directory: sidetone
+        run: ~/.cargo/bin/cross build --release --target ${{ matrix.target }}
+
+      - name: Build sidetone (native)
+        if: matrix.use_cross == false
         working-directory: sidetone
         run: ~/.cargo/bin/cargo build --release --target ${{ matrix.target }}
 
