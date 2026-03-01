@@ -1,0 +1,18 @@
+#!/bin/sh
+# Rebuild firmware and re-embed into web/index.html whenever source files change.
+# Install once with: git config core.hooksPath .githooks
+
+changed=$(git diff --cached --name-only)
+
+needs_rebuild=$(echo "$changed" | grep -qE '^(src|include)/'; echo $?)
+
+if [ "$needs_rebuild" -eq 0 ]; then
+    echo "pre-commit: source files changed — rebuilding firmware..."
+    ~/.platformio/penv/bin/python -m platformio run
+    if [ $? -ne 0 ]; then
+        echo "pre-commit: firmware build FAILED — commit aborted"
+        exit 1
+    fi
+    git add web/index.html
+    echo "pre-commit: firmware embedded, web/index.html added to commit"
+fi
