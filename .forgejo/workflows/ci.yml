@@ -24,7 +24,7 @@ jobs:
           restore-keys: pio-${{ runner.os }}-
 
       - name: Install PlatformIO
-        run: pip install platformio
+        run: pip install --break-system-packages platformio
 
       - name: Build firmware
         run: platformio run
