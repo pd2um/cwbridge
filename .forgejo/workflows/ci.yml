@@ -11,7 +11,7 @@ jobs:
   # ── Firmware (PlatformIO / SAMD21) ──────────────────────────────────────
   firmware:
     name: Firmware build
-    runs-on: codeberg-medium
+    runs-on: codeberg-small
 
     steps:
       - uses: actions/checkout@v3
@@ -45,7 +45,7 @@ jobs:
   # Note: Codeberg runners are Linux only. macOS/Windows builds are not available.
   sidetone:
     name: Sidetone (Linux)
-    runs-on: codeberg-medium
+    runs-on: codeberg-small
 
     steps:
       - uses: actions/checkout@v3
@@ -86,7 +86,7 @@ jobs:
   # ── Release (on version tag) ─────────────────────────────────────────────
   release:
     name: Release
-    runs-on: codeberg-medium
+    runs-on: codeberg-small
     needs: [ firmware, sidetone ]
     if: startsWith(github.ref, 'refs/tags/v')
 
@@ -132,3 +132,27 @@ jobs:
               "https://codeberg.org/api/v1/repos/$REPO/releases/$RELEASE_ID/assets?name=$NAME" \
               --data-binary @"$FILE"
           done
+
+  # ── Codeberg Pages (on version tag) ─────────────────────────────────
+  pages:
+    name: Deploy Pages
+    runs-on: codeberg-small
+    needs: [ release ]
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Deploy web/index.html to pages branch
+        run: |
+          git config user.name "CI"
+          git config user.email "pd2um@noreply.codeberg.org"
+          git fetch origin pages || true
+          git checkout pages 2>/dev/null || git checkout --orphan pages
+          git rm -rf . --quiet 2>/dev/null || true
+          git checkout ${{ github.sha }} -- web/index.html
+          mv web/index.html index.html
+          rmdir web 2>/dev/null || true
+          git add index.html
+          git diff --cached --quiet || git commit -m "pages: deploy ${{ github.ref_name }}"
+          git push origin pages
