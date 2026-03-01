@@ -60,8 +60,8 @@ jobs:
             use_cross: false
           - name: linux-arm
             target: armv7-unknown-linux-gnueabihf
-            apt: ""
-            use_cross: true
+            apt: gcc-arm-linux-gnueabihf
+            use_cross: false
 
     steps:
       - uses: actions/checkout@v3
@@ -78,10 +78,6 @@ jobs:
       - name: Add Rust target
         run: ~/.cargo/bin/rustup target add ${{ matrix.target }}
 
-      - name: Install cross (ARM only)
-        if: matrix.use_cross == true
-        run: ~/.cargo/bin/cargo install cross
-
       - name: Cache Cargo registry
         uses: actions/cache@v3
         with:
@@ -91,6 +87,13 @@ jobs:
             sidetone/target
           key: cargo-${{ matrix.target }}-${{ hashFiles('sidetone/Cargo.lock') }}
           restore-keys: cargo-${{ matrix.target }}-
+
+      - name: Configure ARM linker
+        if: matrix.target == 'armv7-unknown-linux-gnueabihf'
+        run: |
+          mkdir -p sidetone/.cargo
+          printf '[target.armv7-unknown-linux-gnueabihf]\nlinker = "arm-linux-gnueabihf-gcc"\n' \
+            > sidetone/.cargo/config.toml
 
       - name: Build sidetone (cross)
         if: matrix.use_cross == true
