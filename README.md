@@ -156,6 +156,7 @@ cargo build --release
 ```
 
 See [sidetone/README.md](sidetone/README.md) for build instructions per platform.
+On Raspberry Pi (ARM) there is no pre-built binary — build natively with `cargo build --release` in the `sidetone/` directory.
 
 ## Web Configurator
 

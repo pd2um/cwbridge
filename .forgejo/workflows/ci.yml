@@ -58,10 +58,6 @@ jobs:
             target: x86_64-pc-windows-gnu
             apt: libasound2-dev libxtst-dev libx11-dev gcc-mingw-w64-x86-64
             use_cross: false
-          - name: linux-arm
-            target: armv7-unknown-linux-gnueabihf
-            apt: gcc-arm-linux-gnueabihf
-            use_cross: false
 
     steps:
       - uses: actions/checkout@v3
@@ -88,20 +84,7 @@ jobs:
           key: cargo-${{ matrix.target }}-${{ hashFiles('sidetone/Cargo.lock') }}
           restore-keys: cargo-${{ matrix.target }}-
 
-      - name: Configure ARM linker
-        if: matrix.target == 'armv7-unknown-linux-gnueabihf'
-        run: |
-          mkdir -p sidetone/.cargo
-          printf '[target.armv7-unknown-linux-gnueabihf]\nlinker = "arm-linux-gnueabihf-gcc"\n' \
-            > sidetone/.cargo/config.toml
-
-      - name: Build sidetone (cross)
-        if: matrix.use_cross == true
-        working-directory: sidetone
-        run: ~/.cargo/bin/cross build --release --target ${{ matrix.target }}
-
-      - name: Build sidetone (native)
-        if: matrix.use_cross == false
+      - name: Build sidetone
         working-directory: sidetone
         run: ~/.cargo/bin/cargo build --release --target ${{ matrix.target }}
 
@@ -142,18 +125,11 @@ jobs:
           name: sidetone-windows-x64
           path: dist/sidetone-windows-x64
 
-      - name: Download sidetone (ARM)
-        uses: actions/download-artifact@v3
-        with:
-          name: sidetone-linux-arm
-          path: dist/sidetone-linux-arm
-
       - name: Prepare release assets
         run: |
           find dist/firmware -name 'firmware.bin' -exec cp {} dist/keybridge-firmware-${{ github.ref_name }}.bin \;
-          cp dist/sidetone-linux-x64/sidetone      dist/sidetone-linux-${{ github.ref_name }}        2>/dev/null || true
+          cp dist/sidetone-linux-x64/sidetone       dist/sidetone-linux-${{ github.ref_name }}        2>/dev/null || true
           cp dist/sidetone-windows-x64/sidetone.exe dist/sidetone-windows-${{ github.ref_name }}.exe 2>/dev/null || true
-          cp dist/sidetone-linux-arm/sidetone       dist/sidetone-arm-${{ github.ref_name }}          2>/dev/null || true
 
       - name: Create Forgejo release and upload assets
         env:
@@ -170,8 +146,7 @@ jobs:
 
           for FILE in dist/keybridge-firmware-$TAG.bin \
                       dist/sidetone-linux-$TAG \
-                      dist/sidetone-windows-$TAG.exe \
-                      dist/sidetone-arm-$TAG; do
+                      dist/sidetone-windows-$TAG.exe; do
             [ -f "$FILE" ] || continue
             NAME=$(basename "$FILE")
             curl -s -X POST \
