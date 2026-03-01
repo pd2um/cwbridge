@@ -26,14 +26,63 @@ static DAH_ON: AtomicBool = AtomicBool::new(false);
 // ── key name helpers ────────────────────────────────────────────────────────
 
 fn key_from_str(s: &str) -> Key {
-    match s {
-        "["  => Key::LeftBracket,
-        "]"  => Key::RightBracket,
-        "z"  => Key::KeyZ,   "x" => Key::KeyX,
-        "q"  => Key::KeyQ,   "w" => Key::KeyW,
-        "a"  => Key::KeyA,   "s" => Key::KeyS,
-        "1"  => Key::Num1,   "2" => Key::Num2,
-        "f1" => Key::F1,     "f2" => Key::F2,
+    match s.to_lowercase().as_str() {
+        // Letters
+        "a" => Key::KeyA, "b" => Key::KeyB, "c" => Key::KeyC, "d" => Key::KeyD,
+        "e" => Key::KeyE, "f" => Key::KeyF, "g" => Key::KeyG, "h" => Key::KeyH,
+        "i" => Key::KeyI, "j" => Key::KeyJ, "k" => Key::KeyK, "l" => Key::KeyL,
+        "m" => Key::KeyM, "n" => Key::KeyN, "o" => Key::KeyO, "p" => Key::KeyP,
+        "q" => Key::KeyQ, "r" => Key::KeyR, "s" => Key::KeyS, "t" => Key::KeyT,
+        "u" => Key::KeyU, "v" => Key::KeyV, "w" => Key::KeyW, "x" => Key::KeyX,
+        "y" => Key::KeyY, "z" => Key::KeyZ,
+        // Numbers
+        "0" => Key::Num0, "1" => Key::Num1, "2" => Key::Num2, "3" => Key::Num3,
+        "4" => Key::Num4, "5" => Key::Num5, "6" => Key::Num6, "7" => Key::Num7,
+        "8" => Key::Num8, "9" => Key::Num9,
+        // Function keys
+        "f1"  => Key::F1,  "f2"  => Key::F2,  "f3"  => Key::F3,  "f4"  => Key::F4,
+        "f5"  => Key::F5,  "f6"  => Key::F6,  "f7"  => Key::F7,  "f8"  => Key::F8,
+        "f9"  => Key::F9,  "f10" => Key::F10, "f11" => Key::F11, "f12" => Key::F12,
+        // Symbols (accept both the symbol itself and a name)
+        "`" | "backquote"  => Key::BackQuote,
+        "-" | "minus"      => Key::Minus,
+        "=" | "equal"      => Key::Equal,
+        "[" | "lbracket"   => Key::LeftBracket,
+        "]" | "rbracket"   => Key::RightBracket,
+        "\\"| "backslash"  => Key::BackSlash,
+        ";" | "semicolon"  => Key::SemiColon,
+        "'" | "quote"      => Key::Quote,
+        "," | "comma"      => Key::Comma,
+        "." | "dot"        => Key::Dot,
+        "/" | "slash"      => Key::Slash,
+        // Special keys
+        "space"                        => Key::Space,
+        "enter" | "return"             => Key::Return,
+        "tab"                          => Key::Tab,
+        "backspace"                    => Key::Backspace,
+        "esc" | "escape"               => Key::Escape,
+        "delete" | "del"               => Key::Delete,
+        "insert" | "ins"               => Key::Insert,
+        "home"                         => Key::Home,
+        "end"                          => Key::End,
+        "pageup"   | "pgup"            => Key::PageUp,
+        "pagedown" | "pgdn"            => Key::PageDown,
+        "capslock"                     => Key::CapsLock,
+        // Arrow keys
+        "up"    | "uparrow"    => Key::UpArrow,
+        "down"  | "downarrow"  => Key::DownArrow,
+        "left"  | "leftarrow"  => Key::LeftArrow,
+        "right" | "rightarrow" => Key::RightArrow,
+        // Numpad
+        "kp0" => Key::Kp0, "kp1" => Key::Kp1, "kp2" => Key::Kp2, "kp3" => Key::Kp3,
+        "kp4" => Key::Kp4, "kp5" => Key::Kp5, "kp6" => Key::Kp6, "kp7" => Key::Kp7,
+        "kp8" => Key::Kp8, "kp9" => Key::Kp9,
+        "kpenter" | "kpreturn" => Key::KpReturn,
+        "kp+" | "kpplus"       => Key::KpPlus,
+        "kp-" | "kpminus"      => Key::KpMinus,
+        "kp*" | "kpmultiply"   => Key::KpMultiply,
+        "kp/" | "kpdivide"     => Key::KpDivide,
+        "kpdel" | "kpdelete"   => Key::KpDelete,
         other => { eprintln!("error: unknown key {:?}", other); std::process::exit(1); }
     }
 }
@@ -121,7 +170,10 @@ fn main() {
                 println!("  --vol PCT   volume 0-100 (default 50)");
                 println!("  --dit KEY   dit key (default z)");
                 println!("  --dah KEY   dah key (default x)");
-                println!("\n  Supported keys: [ ] z x q w a s 1 2 f1 f2");
+                println!("\n  Keys: a-z, 0-9, f1-f12, space, enter, tab, backspace, esc,");
+                println!("        delete, insert, home, end, pageup, pagedown, capslock,");
+                println!("        up, down, left, right,  ` - = [ ] \\ ; ' , . /");
+                println!("        kp0-kp9, kpenter, kp+ kp- kp* kp/ kpdel");
                 std::process::exit(0);
             }
             _ => {}
