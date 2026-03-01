@@ -1,0 +1,8 @@
+[package]
+name = "sidetone"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+cpal = "0.15"
+rdev = "0.5"

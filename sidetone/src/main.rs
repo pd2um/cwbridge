@@ -1,0 +1,155 @@
+//! sidetone — low-latency audio sidetone for KeyBridge.
+//!
+//! Audio runs on a dedicated thread with a pre-running oscillator gated by
+//! two atomics (DIT_ON / DAH_ON).  Key events set those atomics directly —
+//! no mutex or channel in the hot path.
+//!
+//! Build:  cargo build --release
+//! Run:    ./target/release/sidetone [--freq HZ] [--vol PCT] [--dit KEY] [--dah KEY]
+//!
+//! macOS: grant Accessibility to Terminal:
+//!   System Settings → Privacy & Security → Accessibility
+
+use std::env;
+use std::f32::consts::TAU;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{BufferSize, StreamConfig};
+use rdev::{listen, Event, EventType, Key};
+
+// Shared state between key-event thread and audio callback — atomics only.
+static DIT_ON: AtomicBool = AtomicBool::new(false);
+static DAH_ON: AtomicBool = AtomicBool::new(false);
+
+// ── key name helpers ────────────────────────────────────────────────────────
+
+fn key_from_str(s: &str) -> Key {
+    match s {
+        "["  => Key::LeftBracket,
+        "]"  => Key::RightBracket,
+        "z"  => Key::KeyZ,   "x" => Key::KeyX,
+        "q"  => Key::KeyQ,   "w" => Key::KeyW,
+        "a"  => Key::KeyA,   "s" => Key::KeyS,
+        "1"  => Key::Num1,   "2" => Key::Num2,
+        "f1" => Key::F1,     "f2" => Key::F2,
+        other => { eprintln!("error: unknown key {:?}", other); std::process::exit(1); }
+    }
+}
+
+// ── audio callback factory ───────────────────────────────────────────────────
+//
+// Returns a new closure each call so we can retry with a different buffer size
+// without reusing moved state.
+
+fn make_cb(
+    freq: f32,
+    vol: f32,
+    sample_rate: f32,
+    channels: usize,
+) -> impl FnMut(&mut [f32], &cpal::OutputCallbackInfo) + Send + 'static {
+    let mut phase: f32 = 0.0;
+    let mut gain:  f32 = 0.0;
+    // 3 ms attack, 10 ms release — short enough not to blur dits, long enough
+    // to avoid audible clicks.
+    let attack  = 1.0_f32 / (0.003 * sample_rate);
+    let release = 1.0_f32 / (0.010 * sample_rate);
+    let phase_inc = freq / sample_rate * TAU;
+
+    move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
+        let on = DIT_ON.load(Ordering::Relaxed) || DAH_ON.load(Ordering::Relaxed);
+        for frame in data.chunks_mut(channels) {
+            if on { gain = (gain + attack).min(1.0); }
+            else  { gain = (gain - release).max(0.0); }
+            let s = phase.sin() * gain * vol;
+            phase = (phase + phase_inc).rem_euclid(TAU);
+            for out in frame.iter_mut() { *out = s; }
+        }
+    }
+}
+
+// ── audio thread ─────────────────────────────────────────────────────────────
+
+fn run_audio(freq: f32, vol: f32) {
+    let host   = cpal::default_host();
+    let device = host.default_output_device().expect("no audio output device");
+    let cfg    = device.default_output_config().expect("no audio config");
+
+    let sr       = cfg.sample_rate();
+    let channels = cfg.channels() as usize;
+    let sr_f32   = sr.0 as f32;
+    let err_fn   = |e: cpal::StreamError| eprintln!("audio error: {e}");
+
+    // Try 256 frames (~5 ms at 48 kHz) first; fall back to device default.
+    let fixed = StreamConfig { channels: cfg.channels(), sample_rate: sr, buffer_size: BufferSize::Fixed(256) };
+    let dflt  = StreamConfig { channels: cfg.channels(), sample_rate: sr, buffer_size: BufferSize::Default  };
+
+    let stream = device
+        .build_output_stream(&fixed, make_cb(freq, vol, sr_f32, channels), err_fn, None)
+        .or_else(|_| device.build_output_stream(&dflt, make_cb(freq, vol, sr_f32, channels), err_fn, None))
+        .expect("could not create audio stream");
+
+    stream.play().expect("could not start audio stream");
+    eprintln!("[audio] {} Hz, {} ch, target buffer 256 frames ({:.1} ms)",
+        sr.0, channels, 256.0 / sr_f32 * 1000.0);
+
+    // Keep the stream alive — nothing else to do in this thread.
+    loop { thread::park(); }
+}
+
+// ── main ─────────────────────────────────────────────────────────────────────
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+
+    let mut freq  = 700.0_f32;
+    let mut vol   = 0.5_f32;
+    let mut dit_s = "[".to_string();
+    let mut dah_s = "]".to_string();
+
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--freq" => { i += 1; if let Some(v) = args.get(i).and_then(|s| s.parse().ok()) { freq = v; } }
+            "--vol"  => { i += 1; if let Some(v) = args.get(i).and_then(|s| s.parse::<f32>().ok()) { vol = v / 100.0; } }
+            "--dit"  => { i += 1; if let Some(s) = args.get(i) { dit_s = s.clone(); } }
+            "--dah"  => { i += 1; if let Some(s) = args.get(i) { dah_s = s.clone(); } }
+            "--help" | "-h" => {
+                println!("sidetone — KeyBridge audio sidetone\n");
+                println!("  --freq HZ   tone frequency in Hz (default 700)");
+                println!("  --vol PCT   volume 0-100 (default 50)");
+                println!("  --dit KEY   dit key (default [)");
+                println!("  --dah KEY   dah key (default ])");
+                println!("\n  Supported keys: [ ] z x q w a s 1 2 f1 f2");
+                std::process::exit(0);
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+
+    let dit_key = key_from_str(&dit_s);
+    let dah_key = key_from_str(&dah_s);
+
+    println!("sidetone  {} Hz  {}%  (dit='{}' dah='{}')",
+        freq as u32, (vol * 100.0) as u32, dit_s, dah_s);
+    println!("Accessibility required — Ctrl+C to quit");
+
+    // Audio on a background thread; rdev::listen blocks the main thread.
+    thread::spawn(move || run_audio(freq, vol));
+
+    listen(move |event: Event| {
+        match event.event_type {
+            EventType::KeyPress(k)   if k == dit_key => DIT_ON.store(true,  Ordering::Release),
+            EventType::KeyRelease(k) if k == dit_key => DIT_ON.store(false, Ordering::Release),
+            EventType::KeyPress(k)   if k == dah_key => DAH_ON.store(true,  Ordering::Release),
+            EventType::KeyRelease(k) if k == dah_key => DAH_ON.store(false, Ordering::Release),
+            _ => {}
+        }
+    }).unwrap_or_else(|e| {
+        eprintln!("Cannot listen for key events: {:?}", e);
+        eprintln!("Grant Accessibility: System Settings → Privacy & Security → Accessibility");
+        std::process::exit(1);
+    });
+}

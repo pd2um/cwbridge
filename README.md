@@ -1,0 +1,267 @@
+# KeyBridge
+
+USB HID interface for morse keys and iambic paddles, based on the Seeeduino XIAO SAMD21.
+Paddle presses are translated to configurable keyboard or mouse events, making it
+compatible with any CW training or logging application without special drivers.
+
+![Status](https://img.shields.io/badge/status-alpha-orange)
+![Platform](https://img.shields.io/badge/platform-SAMD21-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+## Features
+
+- **USB HID emulation** — keyboard or mouse mode, configurable key assignments, modifier keys
+- **Iambic keyer** — Iambic A/B, Ultimatic, Bug mode; squeeze memory; configurable WPM
+- **LED feedback** — blinks with each element, idle breathing pattern
+- **Flash storage** — configuration survives power cycles (`save` / `erase` commands)
+- **Web configurator** — browser-based UI via Web Serial (Chrome/Edge, no install needed)
+- **Debouncing** — stable-window debounce, configurable 1–50 ms
+- **Paddle reversal** — swap left/right in firmware without rewiring
+
+### On the roadmap
+
+- PWM sidetone on-device (the `sidetone/` companion app covers this in the meantime)
+- Memory keyer (store and replay messages)
+- Morse decoder
+
+## Hardware
+
+### Requirements
+
+- Seeeduino XIAO SAMD21
+- Morse straight key or iambic paddle
+- USB-C cable
+
+KeyBridge runs on the same hardware as [PE1HVH's Configurable Morse Code Interface](https://github.com/pe1hvh/configurable_morse_code_interface), a well-documented DIY project by PE1HVH. His project is where this hardware
+combination originated: Seeeduino XIAO SAMD21 on pins 6/7/GND, housed in a 3D-printed case.
+If you want a ready-made enclosure design or an alternative firmware with a WebUSB
+online configurator, take a look at his project.
+
+### Wiring
+
+```text
+Pin 6  →  Left paddle / dit  (closes to GND when pressed)
+Pin 7  →  Right paddle / dah (closes to GND when pressed)
+GND    →  Key common
+```
+
+A 3.5 mm or 6.35 mm stereo jack works well. Tip = dit, ring = dah, sleeve = GND.
+
+## Getting Started
+
+### Build and upload
+
+```bash
+git clone https://github.com/pd2um/keybridge.git
+cd keybridge
+platformio run --target upload
+```
+
+PlatformIO installs all dependencies automatically. Alternatively, install the
+PlatformIO extension for VS Code and use the built-in upload button.
+
+Once uploaded, open a text editor and press the paddle — `z` (dit) and `x` (dah)
+appear by default.
+
+### Serial monitor
+
+```bash
+platformio device monitor --filter send_on_enter --echo
+```
+
+`--filter send_on_enter` sends the full line on Enter (required for multi-word commands);
+`--echo` shows what you type.
+
+Or use any terminal at 115200 baud.
+
+**Commands:**
+
+```text
+set mode <0-4>        key mode  0=Straight  1=IambicA  2=IambicB  3=Ultimatic  4=Bug
+set emulation <k|m>   emulation k=Keyboard  m=Mouse
+set leftkey <key>     dit key (e.g. z, [, <space>, <f1>)
+set rightkey <key>    dah key
+set key <key>         both paddles (straight key)
+set wpm <5-60>        words per minute
+set debounce <1-50>   debounce window in ms
+set reverse <0|1>     swap left/right paddle
+set led <0|1>         LED on/off
+set pin left <0-10>   GPIO pin for left/straight key
+set pin right <0-10>  GPIO pin for right paddle
+set pin swap          swap left and right pins
+
+status                show current configuration
+help                  show all commands
+save                  save configuration to flash
+erase                 erase saved configuration
+reset                 reset to compiled defaults
+export                export config as KB1 string
+```
+
+### Default settings
+
+```text
+Mode:          Iambic B
+Left key:      z  (dit)
+Right key:     x  (dah)
+WPM:           20  (dit = 60 ms)
+Debounce:      5 ms
+Emulation:     Keyboard
+LED:           on
+```
+
+### Persistent configuration
+
+```text
+set wpm 25
+set leftkey [
+set rightkey ]
+save
+```
+
+Configuration loads automatically on startup. Use `erase` to revert to compiled defaults.
+
+### Changing compile-time defaults
+
+Edit `include/Config.h` and rebuild:
+
+```cpp
+const KeyBridgeConfig DEFAULT_CONFIG = {
+    .wpm            = 25,
+    .leftPaddleKey  = '[',
+    .rightPaddleKey = ']',
+    // ...
+};
+```
+
+## Sidetone
+
+KeyBridge itself does not generate audio — it only sends USB keyboard events.
+The `sidetone/` directory contains a small Rust program that listens for those
+keystrokes and plays a tone through your computer's audio output with low latency.
+
+```bash
+cd sidetone
+cargo build --release
+./target/release/sidetone --freq 700 --vol 50 --dit [ --dah ]
+```
+
+See [sidetone/README.md](sidetone/README.md) for build instructions per platform.
+
+## Web Configurator
+
+Open `web/index.html` directly in Chrome or Edge (no server required).
+Click **Connect Device**, select the KeyBridge serial port, and adjust settings
+from the browser.
+
+Capabilities:
+
+- All runtime parameters (mode, keys, WPM, debounce, pins, LED)
+- Named profile management — save, load, delete
+- Export / import config strings (`KB1:…`) for backup and sharing
+- Raw serial console
+
+Requires the Web Serial API: Chrome 89+ or Edge 89+. Not supported in Firefox or Safari.
+
+## Architecture
+
+A central event loop reads paddle state, runs the keyer state machine, and
+broadcasts events to registered modules (HID, LED, Audio). Modules implement
+a common interface and can be enabled or disabled at runtime.
+
+```text
+InputHandler → IambicKeyer → broadcastEvent() → [ HIDModule, LEDModule, AudioModule ]
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for diagrams and detail.
+
+### Adding a module
+
+1. Subclass `ModuleInterface` in `include/` and `src/`
+2. Add any new config fields to `include/Config.h`
+3. Call `registerModule(&myModule)` in `setup()` in `main.cpp`
+
+The module then receives `handleEvent()` calls for every paddle event and
+`update()` on every loop iteration.
+
+## Project Status
+
+| Component                      | Status   | Notes |
+|-------------------------------|----------|-------|
+| USB HID — keyboard            | done     | |
+| USB HID — mouse               | done     | |
+| Iambic keyer (A/B/Ultimatic/Bug) | done  | |
+| Input debouncing              | done     | |
+| Flash storage                 | done     | |
+| Serial commands               | done     | |
+| LED feedback                  | done     | element blink + idle breathing |
+| Web configurator              | done     | |
+| Sidetone (companion app)      | done     | see `sidetone/` |
+| PWM sidetone on-device        | planned  | |
+| Memory keyer                  | planned  | |
+| Morse decoder                 | planned  | |
+
+## Project Structure
+
+```text
+keybridge/
+├── include/          header files
+├── src/              firmware source
+│   └── main.cpp      main loop and serial command handler
+├── web/
+│   └── index.html    browser-based configurator
+├── sidetone/         low-latency audio sidetone (Rust)
+├── tools/
+│   ├── bootloader.py emergency bootloader trigger (1200-baud touch)
+│   └── embed_firmware.py
+├── ARCHITECTURE.md
+├── CONFIGURATION.md
+└── platformio.ini
+```
+
+## Use Cases
+
+- CW practice with [LCWO](https://lcwo.net/), [didahdit.com](https://didahdit.com/), [vband](https://hamradio.solutions/vband/) or [Morse Code Trainer](https://morsecode.world/)
+- Contest logging with software that accepts keyboard input
+- Custom input device for accessibility needs
+
+## Troubleshooting
+
+**No keyboard output** — check USB connection, verify `status` in serial monitor
+shows the expected key mode, try in a plain text editor first.
+
+**Double triggers / missed inputs** — adjust `set debounce`. Increase for bouncy
+contacts (try 10–15 ms), decrease if inputs are missed at high speed.
+
+**Paddle wired backwards** — use `set reverse 1` or swap physically.
+
+**Compilation errors** — run `platformio run --target clean` then rebuild.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+## Author
+
+[PD2UM](https://github.com/pd2um)
+
+## Related
+
+**Similar hardware interface projects:**
+
+- [pe1hvh/configurable_morse_code_interface](https://github.com/pe1hvh/configurable_morse_code_interface) — Same XIAO SAMD21 hardware, WebUSB online configurator, 3D-printed case by PE1HVH
+- [dilshan/usb-morse-keyer](https://github.com/dilshan/usb-morse-keyer) — PIC16F886-based USB CW keyer with own PCB design
+- [bontebok/PicoKeyer](https://github.com/bontebok/PicoKeyer) — Raspberry Pi Pico keyer, outputs USB MIDI instead of HID keyboard
+- [entitybtw/arduino-nano-morse-keyboard](https://github.com/entitybtw/arduino-nano-morse-keyboard) — Arduino Nano USB adapter for straight key
+
+**Keyer firmware:**
+
+- [k3ng/k3ng_cw_keyer](https://github.com/k3ng/k3ng_cw_keyer) — Full-featured Arduino CW keyer, RF/sidetone focused
+
+**Training and practice:**
+
+- [LCWO](https://lcwo.net/)
+- [didahdit.com](https://didahdit.com/)
+- [vband](https://hamradio.solutions/vband/)
+- [Morse Code Trainer](https://morsecode.world/)
+- [ARRL — Learning Morse Code](http://www.arrl.org/learning-morse-code)
