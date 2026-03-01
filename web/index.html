@@ -1594,15 +1594,15 @@ async function flashFirmware() {
         _fwStatus('Double-press XIAO reset button, then select the bootloader port below.', 'var(--text-dim)');
     }
 
-    // Let user pick the bootloader serial port (filter: Seeed VID + bootloader PID 0x002D)
+    // Let user pick the bootloader serial port (VID filter only; bootloader PID varies by variant)
     var bootPort;
     try {
         bootPort = await navigator.serial.requestPort(
-            { filters: [{ usbVendorId: 0x2886, usbProductId: KEYBRIDGE_BOOTLOADER_PID }] }
+            { filters: [{ usbVendorId: 0x2886 }] }
         );
     } catch(e) {
         _fwStatus(e.name === 'AbortError'
-            ? 'Cancelled. (If no bootloader port appeared, double-press the XIAO reset button first.)'
+            ? 'Cancelled. If no port appeared, double-press the XIAO reset button first.'
             : 'Port error: ' + e.message,
                   'var(--text-dim)');
         return;
