@@ -4,7 +4,7 @@ USB HID interface for morse keys and iambic paddles, based on the Seeeduino XIAO
 Paddle presses are translated to configurable keyboard or mouse events, making it
 compatible with any CW training or logging application without special drivers.
 
-![Status](https://img.shields.io/badge/status-alpha-orange)
+![Status](https://img.shields.io/badge/status-stable-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-SAMD21-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
