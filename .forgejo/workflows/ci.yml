@@ -73,8 +73,18 @@ jobs:
         if: matrix.extra_arch != ''
         run: |
           sudo dpkg --add-architecture ${{ matrix.extra_arch }}
-          # Restrict default amd64 sources so apt doesn't look for armhf there
-          sudo sed -i '/^deb / { /\[arch=/! s/^deb /deb [arch=amd64] / }' /etc/apt/sources.list
+          # Restrict existing Ubuntu sources to amd64 only so apt doesn't fetch armhf from archive.ubuntu.com
+          # DEB822 format (Ubuntu 22.04+ noble: /etc/apt/sources.list.d/ubuntu.sources)
+          if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            sudo sed -i '/^Architectures:/d' /etc/apt/sources.list.d/ubuntu.sources
+            sudo sed -i '/^Types: deb/a Architectures: amd64' /etc/apt/sources.list.d/ubuntu.sources
+          fi
+          # Traditional one-line format (/etc/apt/sources.list and any *.list files)
+          sudo sed -i '/^deb http/ { /\[arch=/! s/^deb /deb [arch=amd64] / }' /etc/apt/sources.list 2>/dev/null || true
+          for f in /etc/apt/sources.list.d/*.list; do
+            [ -f "$f" ] && sudo sed -i '/^deb http/ { /\[arch=/! s/^deb /deb [arch=amd64] / }' "$f" || true
+          done
+          # Add ports.ubuntu.com as the source for the foreign architecture
           RELEASE=$(lsb_release -cs 2>/dev/null || grep -oP '(?<=VERSION_CODENAME=)\w+' /etc/os-release)
           printf 'deb [arch=%s] http://ports.ubuntu.com/ubuntu-ports %s main restricted universe\n' \
             "${{ matrix.extra_arch }}" "$RELEASE" \
