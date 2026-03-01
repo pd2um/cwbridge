@@ -52,7 +52,7 @@ A 3.5 mm or 6.35 mm stereo jack works well. Tip = dit, ring = dah, sleeve = GND.
 ### Build and upload
 
 ```bash
-git clone https://github.com/pd2um/keybridge.git
+git clone https://codeberg.org/pd2um/keybridge.git
 cd keybridge
 platformio run --target upload
 ```
@@ -243,7 +243,7 @@ MIT — see [LICENSE](LICENSE).
 
 ## Author
 
-[PD2UM](https://github.com/pd2um)
+[PD2UM](https://codeberg.org/pd2um)
 
 ## Related
 

@@ -1021,5 +1021,5 @@ making it the most flexible option.
 
 **Document Version**: 1.0
 **Last Updated**: March 1, 2026
-**Author**: [PD2UM](https://github.com/pd2um)
+**Author**: [PD2UM](https://codeberg.org/pd2um)
 **License**: MIT License
