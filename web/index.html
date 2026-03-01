@@ -1589,19 +1589,21 @@ async function flashFirmware() {
         await new Promise(function(ok){ setTimeout(ok, 500); });
         await disconnectSerial();
         _fwStatus('Waiting for bootloader…', 'var(--text-dim)');
-        await new Promise(function(ok){ setTimeout(ok, 2500); });
+        await new Promise(function(ok){ setTimeout(ok, 4000); });
     } else {
-        _fwStatus('Double-press XIAO reset, then select the bootloader port.', 'var(--text-dim)');
+        _fwStatus('Double-press XIAO reset button, then select the bootloader port below.', 'var(--text-dim)');
     }
 
-    // Let user pick the bootloader serial port (filter: Seeed VID 0x2886)
+    // Let user pick the bootloader serial port (filter: Seeed VID + bootloader PID 0x002D)
     var bootPort;
     try {
         bootPort = await navigator.serial.requestPort(
-            { filters: [{ usbVendorId: 0x2886 }] }
+            { filters: [{ usbVendorId: 0x2886, usbProductId: KEYBRIDGE_BOOTLOADER_PID }] }
         );
     } catch(e) {
-        _fwStatus(e.name === 'AbortError' ? 'Cancelled.' : 'Port error: ' + e.message,
+        _fwStatus(e.name === 'AbortError'
+            ? 'Cancelled. (If no bootloader port appeared, double-press the XIAO reset button first.)'
+            : 'Port error: ' + e.message,
                   'var(--text-dim)');
         return;
     }
@@ -1615,7 +1617,9 @@ async function flashFirmware() {
         });
         _fwStatus('\u2713 Done! XIAO is rebooting with the new firmware.', 'var(--success)');
     } catch(e) {
-        _fwStatus('Flash failed: ' + e.message, 'var(--danger)');
+        _fwStatus('Flash failed: ' + e.message +
+            (e.message.includes('SAM-BA') ? ' — Double-press the XIAO reset button and try again.' : ''),
+            'var(--danger)');
     }
 }
 
