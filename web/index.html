@@ -214,7 +214,7 @@
     <div class="tab" data-tab="led" onclick="switchTab('led')">LED</div>
     <div class="tab" data-tab="profiles" onclick="switchTab('profiles')">Profiles</div>
     <div class="tab" data-tab="transfer" onclick="switchTab('transfer')">Transfer</div>
-    <div class="tab" data-tab="test" onclick="switchTab('test')">Test</div>
+    <div class="tab" data-tab="test" onclick="switchTab('test')" title="Browser-based test only — sidetone may stutter">Test</div>
 </div>
 
 <div class="main"><div class="content">
@@ -411,6 +411,7 @@
             </button>
         </span></div><div class="section-body">
         <p class="note" style="margin-bottom:12px">Indicators light up when the device sends the configured HID key. Requires no serial connection &mdash; works via USB HID directly.</p>
+        <p class="note" style="margin-bottom:12px;color:var(--warning)">&#9888; The browser sidetone is for testing only. It uses the Web Audio API which may stutter under CPU load or browser throttling. For a stable sidetone during actual operation, use the separate <strong>sidetone</strong> program.</p>
         <div class="test-paddles">
             <div class="test-paddle" id="tp-left">
                 <span class="pk" id="tp-left-key">z</span>

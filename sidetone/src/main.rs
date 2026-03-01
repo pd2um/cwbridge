@@ -105,8 +105,8 @@ fn main() {
 
     let mut freq  = 700.0_f32;
     let mut vol   = 0.5_f32;
-    let mut dit_s = "[".to_string();
-    let mut dah_s = "]".to_string();
+    let mut dit_s = "z".to_string();
+    let mut dah_s = "x".to_string();
 
     let mut i = 1;
     while i < args.len() {
@@ -119,8 +119,8 @@ fn main() {
                 println!("sidetone — KeyBridge audio sidetone\n");
                 println!("  --freq HZ   tone frequency in Hz (default 700)");
                 println!("  --vol PCT   volume 0-100 (default 50)");
-                println!("  --dit KEY   dit key (default [)");
-                println!("  --dah KEY   dah key (default ])");
+                println!("  --dit KEY   dit key (default z)");
+                println!("  --dah KEY   dah key (default x)");
                 println!("\n  Supported keys: [ ] z x q w a s 1 2 f1 f2");
                 std::process::exit(0);
             }
