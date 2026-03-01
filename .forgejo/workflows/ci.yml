@@ -58,7 +58,7 @@ jobs:
             extra_arch: armhf
             apt: gcc-arm-linux-gnueabihf libasound2-dev:armhf libxtst-dev:armhf libx11-dev:armhf
             cargo_linker: arm-linux-gnueabihf-gcc
-            pkg_config_libdir: /usr/lib/arm-linux-gnueabihf/pkgconfig
+            pkg_config_libdir: /usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
             use_cross: false
 
     steps:
@@ -116,6 +116,14 @@ jobs:
             sidetone/target
           key: cargo-${{ matrix.target }}-${{ hashFiles('sidetone/Cargo.lock') }}
           restore-keys: cargo-${{ matrix.target }}-
+
+      - name: Verify cross-compile sysroot
+        if: matrix.extra_arch != ''
+        run: |
+          echo "=== Installed armhf libs ==="
+          dpkg -l | grep ':armhf' || echo '(none)'
+          echo "=== pkgconfig files ==="
+          find /usr/lib/arm-linux-gnueabihf/pkgconfig /usr/share/pkgconfig -name '*.pc' 2>/dev/null | sort
 
       - name: Build sidetone
         working-directory: sidetone
