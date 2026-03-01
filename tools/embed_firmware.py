@@ -52,11 +52,11 @@ def _bin_to_uf2(data: bytes) -> bytes:
     return b"".join(blocks)
 
 
-def _inject(html_path: Path, b64: str) -> None:
+def _inject(html_path: Path, b64: str, version: str) -> None:
     text = html_path.read_text(encoding="utf-8")
     # Replace everything between the markers (inclusive) with a fresh block.
     # Build the replacement as a plain string to avoid any regex escape issues.
-    new_block = '// <FW_B64_START>\nvar _fwB64 = "' + b64 + '";\n// <FW_B64_END>'
+    new_block = '// <FW_B64_START>\nvar _fwB64 = "' + b64 + '";\nvar _fwEmbeddedVer = "' + version + '";\n// <FW_B64_END>'
     pattern   = r"// <FW_B64_START>.*?// <FW_B64_END>"
     new_text, n = re.subn(pattern, new_block, text, flags=re.DOTALL)
     if n == 0:
@@ -83,10 +83,18 @@ def _embed(source, target, env):  # noqa: ARG001 (SCons callback signature)
     uf2  = _bin_to_uf2(data)
     b64  = base64.b64encode(uf2).decode("ascii")
 
-    _inject(html_path, b64)
+    # Read version from Version.h
+    version = "unknown"
+    ver_path = project_dir / "include" / "Version.h"
+    if ver_path.exists():
+        m = re.search(r'FIRMWARE_VERSION\s+"([^"]+)"', ver_path.read_text())
+        if m:
+            version = m.group(1)
+
+    _inject(html_path, b64, version)
     print(
         f"embed_firmware: {len(data):,} B bin → {len(uf2):,} B UF2"
-        f" → {len(b64):,} B base64 → injected into web/index.html"
+        f" → {len(b64):,} B base64 → injected into web/index.html (v{version})"
     )
 
 
