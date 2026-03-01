@@ -56,11 +56,32 @@ jobs:
             use_cross: false
           - name: windows-x64
             target: x86_64-pc-windows-gnu
-            apt: libasound2-dev libxtst-dev libx11-dev gcc-mingw-w64-x86-64
+            apt: gcc-mingw-w64-x86-64
+            use_cross: false
+          - name: linux-armhf
+            target: armv7-unknown-linux-gnueabihf
+            extra_arch: armhf
+            apt: gcc-arm-linux-gnueabihf libasound2-dev:armhf libxtst-dev:armhf libx11-dev:armhf
+            cargo_linker: arm-linux-gnueabihf-gcc
+            pkg_config_libdir: /usr/lib/arm-linux-gnueabihf/pkgconfig
             use_cross: false
 
     steps:
       - uses: actions/checkout@v3
+
+      - name: Enable multiarch for cross-compilation
+        if: matrix.extra_arch != ''
+        run: |
+          sudo dpkg --add-architecture ${{ matrix.extra_arch }}
+          # Restrict default amd64 sources so apt doesn't look for armhf there
+          sudo sed -i '/^deb / { /\[arch=/! s/^deb /deb [arch=amd64] / }' /etc/apt/sources.list
+          RELEASE=$(lsb_release -cs 2>/dev/null || grep -oP '(?<=VERSION_CODENAME=)\w+' /etc/os-release)
+          printf 'deb [arch=%s] http://ports.ubuntu.com/ubuntu-ports %s main restricted universe\n' \
+            "${{ matrix.extra_arch }}" "$RELEASE" \
+            | sudo tee /etc/apt/sources.list.d/ports-${{ matrix.extra_arch }}.list
+          printf 'deb [arch=%s] http://ports.ubuntu.com/ubuntu-ports %s-updates main restricted universe\n' \
+            "${{ matrix.extra_arch }}" "$RELEASE" \
+            | sudo tee -a /etc/apt/sources.list.d/ports-${{ matrix.extra_arch }}.list
 
       - name: Install build dependencies
         if: matrix.apt != ''
@@ -74,6 +95,13 @@ jobs:
       - name: Add Rust target
         run: ~/.cargo/bin/rustup target add ${{ matrix.target }}
 
+      - name: Configure Cargo cross-linker
+        if: matrix.cargo_linker != ''
+        run: |
+          mkdir -p ~/.cargo
+          printf '[target.%s]\nlinker = "%s"\n' \
+            "${{ matrix.target }}" "${{ matrix.cargo_linker }}" >> ~/.cargo/config.toml
+
       - name: Cache Cargo registry
         uses: actions/cache@v3
         with:
@@ -86,7 +114,12 @@ jobs:
 
       - name: Build sidetone
         working-directory: sidetone
-        run: ~/.cargo/bin/cargo build --release --target ${{ matrix.target }}
+        run: |
+          if [ -n "${{ matrix.pkg_config_libdir }}" ]; then
+            export PKG_CONFIG_ALLOW_CROSS=1
+            export PKG_CONFIG_LIBDIR="${{ matrix.pkg_config_libdir }}"
+          fi
+          ~/.cargo/bin/cargo build --release --target ${{ matrix.target }}
 
       - name: Upload sidetone artifact
         uses: actions/upload-artifact@v3
@@ -125,11 +158,18 @@ jobs:
           name: sidetone-windows-x64
           path: dist/sidetone-windows-x64
 
+      - name: Download sidetone (ARM)
+        uses: actions/download-artifact@v3
+        with:
+          name: sidetone-linux-armhf
+          path: dist/sidetone-linux-armhf
+
       - name: Prepare release assets
         run: |
           find dist/firmware -name 'firmware.bin' -exec cp {} dist/keybridge-firmware-${{ github.ref_name }}.bin \;
-          cp dist/sidetone-linux-x64/sidetone       dist/sidetone-linux-${{ github.ref_name }}        2>/dev/null || true
-          cp dist/sidetone-windows-x64/sidetone.exe dist/sidetone-windows-${{ github.ref_name }}.exe 2>/dev/null || true
+          cp dist/sidetone-linux-x64/sidetone        dist/sidetone-linux-${{ github.ref_name }}        2>/dev/null || true
+          cp dist/sidetone-linux-armhf/sidetone       dist/sidetone-armhf-${{ github.ref_name }}        2>/dev/null || true
+          cp dist/sidetone-windows-x64/sidetone.exe  dist/sidetone-windows-${{ github.ref_name }}.exe  2>/dev/null || true
 
       - name: Create Forgejo release and upload assets
         env:
@@ -146,6 +186,7 @@ jobs:
 
           for FILE in dist/keybridge-firmware-$TAG.bin \
                       dist/sidetone-linux-$TAG \
+                      dist/sidetone-armhf-$TAG \
                       dist/sidetone-windows-$TAG.exe; do
             [ -f "$FILE" ] || continue
             NAME=$(basename "$FILE")
