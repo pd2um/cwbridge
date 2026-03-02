@@ -10,12 +10,15 @@ compatible with any CW training or logging application without special drivers.
 
 ## Quick Start
 
-1. Connect KeyBridge to your computer via USB.
-2. Open **[pd2um.codeberg.page/keybridge](https://pd2um.codeberg.page/keybridge/)** in Chrome or Edge.
-3. Click **Connect Device** and select the KeyBridge serial port.
+No installation needed — everything runs from the browser.
+
+1. Open **[pd2um.codeberg.page/keybridge](https://pd2um.codeberg.page/keybridge/)** in Chrome or Edge.
+2. **First use:** go to the **Transfer** tab and click **Flash firmware** to install the firmware on a blank XIAO.
+   Double-press the reset button if prompted, then select the *Arduino* disk.
+3. Connect KeyBridge via USB, click **Connect Device**, and select the serial port.
 4. Adjust settings and click **Apply & Save**.
 
-That's it — no drivers, no software to install.
+That's it — no drivers, no build tools, no software to install.
 
 ## Features
 
@@ -29,7 +32,7 @@ That's it — no drivers, no software to install.
 
 ### On the roadmap
 
-- PWM sidetone on-device (the `sidetone/` companion app covers this in the meantime)
+- PWM sidetone on-device (not yet implemented; the `sidetone/` companion app covers this in the meantime)
 - Memory keyer (store and replay messages)
 - Morse decoder
 
@@ -58,7 +61,9 @@ A 3.5 mm or 6.35 mm stereo jack works well. Tip = dit, ring = dah, sleeve = GND.
 
 ## Getting Started
 
-### Build and upload
+### Build and upload from source
+
+Only needed if you want to modify the firmware.
 
 ```bash
 git clone https://codeberg.org/pd2um/keybridge.git
@@ -145,9 +150,7 @@ const KeyBridgeConfig DEFAULT_CONFIG = {
 
 ## Sidetone
 
-KeyBridge itself does not generate audio — it only sends USB keyboard events.
-The `sidetone/` directory contains a small Rust program that listens for those
-keystrokes and plays a tone through your computer's audio output with low latency.
+The `sidetone/` directory contains a small Rust program that listens for the USB keyboard events and plays a tone through the host computer's audio output with low latency.
 
 ```bash
 cd sidetone
@@ -156,7 +159,9 @@ cargo build --release
 ```
 
 See [sidetone/README.md](sidetone/README.md) for build instructions per platform.
-On Raspberry Pi (ARM) there is no pre-built binary — build natively with `cargo build --release` in the `sidetone/` directory.
+Pre-built binaries for **Linux x86_64**, **Linux armhf** and **Windows x64** are attached to each release. For other platforms (e.g. macOS) build with `cargo build --release` in the `sidetone/` directory.
+
+On-device sidetone generation is on the roadmap.
 
 ## Web Configurator
 
@@ -172,6 +177,19 @@ Capabilities:
 - Raw serial console
 
 Requires the Web Serial API: Chrome 89+ or Edge 89+. Not supported in Firefox or Safari.
+
+### Firmware update
+
+The configurator can flash new firmware without PlatformIO or any other tools.
+When the embedded web version is newer than the device firmware, an update notice
+appears automatically.
+
+1. Click **Flash firmware** on the Transfer tab.
+   If the device is connected, it enters bootloader mode automatically.
+   Otherwise, double-press the XIAO reset button until the *Arduino* disk appears.
+2. A folder picker opens — select the **Arduino** boot disk and click Open.
+3. The firmware is written and the XIAO reboots. The configurator reconnects and
+   confirms the new version.
 
 ## Architecture
 
@@ -206,6 +224,7 @@ The module then receives `handleEvent()` calls for every paddle event and
 | Serial commands               | done     | |
 | LED feedback                  | done     | element blink + idle breathing |
 | Web configurator              | done     | |
+| Firmware update (web UI)      | done     | UF2 flash from browser, auto-reconnect |
 | Sidetone (companion app)      | done     | see `sidetone/` |
 | PWM sidetone on-device        | planned  | |
 | Memory keyer                  | planned  | |
