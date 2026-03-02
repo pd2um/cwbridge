@@ -209,6 +209,16 @@ void processSerialCommands() {
             // Full version string including any pre-release suffix
             Serial.print(F("VERSIONDETAIL:"));
             Serial.println(F(KEYBRIDGE_VERSION));
+        } else if (cmd.equalsIgnoreCase("adapteddit")) {
+            // Current adaptive dit estimate for Morse text mode (0 = not yet calibrated)
+            Serial.print(F("ADAPTEDDIT:"));
+            Serial.println(hidModule.getAdaptedDit());
+        } else if (cmd.equalsIgnoreCase("debug")) {
+            // Toggle morse timing debug output
+            bool on = !hidModule.getDebug();
+            hidModule.setDebug(on);
+            Serial.print(F("Morse debug: "));
+            Serial.println(on ? F("on") : F("off"));
         } else if (cmd.equalsIgnoreCase("status")) {
             Serial.println(F("\n=== KeyBridge Status ==="));
             Serial.print(F("Version: "));
@@ -223,8 +233,9 @@ void processSerialCommands() {
             Serial.println(config.keyMode < 5 ? modeNames[config.keyMode] : "Unknown");
             
             Serial.print(F("Emulation: "));
-            Serial.println(config.emulationMode == EMULATION_KEYBOARD ? "Keyboard" : 
-                          config.emulationMode == EMULATION_MOUSE ? "Mouse" : "Gamepad");
+            Serial.println(config.emulationMode == EMULATION_KEYBOARD   ? "Keyboard"   :
+                          config.emulationMode == EMULATION_MOUSE      ? "Mouse"      :
+                          config.emulationMode == EMULATION_MORSE_TEXT ? "Morse text" : "Gamepad");
             
             Serial.print(F("Left Paddle Key: "));
             printKeyName(config.leftPaddleKey);
@@ -282,7 +293,7 @@ void processSerialCommands() {
             Serial.println(F("\n=== KeyBridge Commands ==="));
             Serial.println(F("Configuration:"));
             Serial.println(F("  set mode <0-4>       - Key mode (0=Straight, 1=IambicA, 2=IambicB, 3=Ultimatic, 4=Bug)"));
-            Serial.println(F("  set emulation <k|m>  - Emulation (k=Keyboard, m=Mouse)"));
+            Serial.println(F("  set emulation <k|m|t>  - Emulation (k=Keyboard, m=Mouse, t=Morse text)"));
             Serial.println(F("  set key <key>        - Straight key (sets both paddles)"));
             Serial.println(F("  set leftkey <key>    - Left paddle key"));
             Serial.println(F("  set rightkey <key>   - Right paddle key"));
@@ -303,6 +314,8 @@ void processSerialCommands() {
             Serial.println(F("  status               - Show current configuration"));
             Serial.println(F("  help                 - Show this help"));
             Serial.println(F("  info                 - Show device information"));
+            Serial.println(F("  adapteddit           - Adaptive dit duration in ms (Morse text mode)"));
+            Serial.println(F("  debug                - Toggle morse timing diagnostics"));
             Serial.println(F("\nProfiles:"));
             Serial.println(F("  profile list              - List all saved profiles"));
             Serial.println(F("  profile save <name>       - Save current config as profile"));
@@ -376,8 +389,12 @@ void processSerialCommands() {
                         config.emulationMode = EMULATION_MOUSE;
                         configChanged = true;
                         Serial.println(F("Emulation set to: Mouse"));
+                    } else if (value == "t" || value == "morse" || value == "morsetext") {
+                        config.emulationMode = EMULATION_MORSE_TEXT;
+                        configChanged = true;
+                        Serial.println(F("Emulation set to: Morse text (ITU dot-dash notation)"));
                     } else {
-                        Serial.println(F("Error: Use 'k' for keyboard or 'm' for mouse"));
+                        Serial.println(F("Error: Use 'k' (keyboard), 'm' (mouse) or 't' (morse text)"));
                     }
                     
                 } else if (param == "key") {
@@ -704,8 +721,9 @@ void setup() {
     
     // Initial status display
     Serial.print(F("Emulation mode: "));
-    Serial.println(config.emulationMode == EMULATION_KEYBOARD ? "Keyboard" : 
-                  config.emulationMode == EMULATION_MOUSE ? "Mouse" : "Gamepad");
+    Serial.println(config.emulationMode == EMULATION_KEYBOARD   ? "Keyboard"   :
+                  config.emulationMode == EMULATION_MOUSE      ? "Mouse"      :
+                  config.emulationMode == EMULATION_MORSE_TEXT ? "Morse text" : "Gamepad");
     Serial.print(F("Left paddle key: "));
     printKeyName(config.leftPaddleKey);
     Serial.print(F(", Right paddle key: "));

@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**KeyBridge** is a USB HID interface for morse keys and iambic paddles, running on the Seeeduino XIAO SAMD21. Paddle presses are translated to keyboard or mouse events and sent to the host over USB.
+**KeyBridge** is a USB HID interface for morse keys and iambic paddles, running on the Seeeduino XIAO SAMD21. Paddle presses are translated to keyboard, mouse, or morse text events and sent to the host over USB.
 
 ## Hardware Platform
 
@@ -70,6 +70,13 @@
 
 - Button mapping
 - Useful for gaming applications
+
+#### Morse Text Emulation
+
+- Types ITU dot-dash notation characters (`.` and `-`) via keyboard HID
+- Letter spacing (gap > 2× dit): inserts a space
+- Word spacing (gap > 5× dit): inserts ` / `
+- Useful for logging, QSO recording, or CW practice software that accepts text input
 
 ### 2. Morse Key Modes
 
@@ -186,7 +193,7 @@ struct KeyBridgeConfig {
     uint8_t debounceMs;           // Debounce time (default 5 ms)
     
     // Emulation
-    uint8_t emulationMode;        // 0=Keyboard, 1=Mouse, 2=Gamepad
+    uint8_t emulationMode;        // 0=Keyboard, 1=Mouse, 2=Gamepad, 3=Morse text
     char leftPaddleKey;           // Key code for left paddle / dit (default 'z')
     char rightPaddleKey;          // Key code for right paddle / dah (default 'x')
     uint8_t modifierKeys;         // Ctrl, Alt, Shift flags (bitmap)

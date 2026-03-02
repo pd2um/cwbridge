@@ -15,7 +15,10 @@ public:
     void handleEvent(KeyEvent event) override;
     void onConfigUpdate(KeyBridgeConfig* config) override;
     const char* getName() const override { return "HID"; }
-    
+    unsigned long getAdaptedDit() const { return _adaptedDit; }
+    void setDebug(bool d) { _debug = d; }
+    bool getDebug() const { return _debug; }
+
 private:
     // Keyboard emulation
     void handleKeyboardEvent(KeyEvent event);
@@ -26,11 +29,22 @@ private:
     void handleMouseEvent(KeyEvent event);
     void pressMouseButton(uint8_t button);
     void releaseMouseButton(uint8_t button);
-    
+
+    // Morse text emulation (ITU dot-dash notation)
+    void handleMorseTextEvent(KeyEvent event);
+
     // State tracking
     bool _leftKeyPressed;
     bool _rightKeyPressed;
     unsigned long _lastEventTime;
+
+    // Morse text state
+    unsigned long _pressStartTime;   // millis() when current key press began
+    unsigned long _lastElementTime;  // millis() when last dit/dah ended
+    bool          _elementSent;      // true once at least one element has been output
+    bool          _trackingLeft;     // which paddle started the current press
+    unsigned long _adaptedDit;       // rolling average of measured dit durations (0 = not yet calibrated)
+    bool          _debug;             // enable verbose timing output on Serial
 };
 
 #endif // HID_MODULE_H

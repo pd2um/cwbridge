@@ -114,7 +114,7 @@ bool ConfigStorage::validateConfig(const KeyBridgeConfig* config,
     if (calculateChecksum(config) != storedChecksum) return false;
     if (config->wpm < 5 || config->wpm > 60) return false;
     if (config->debounceMs < 1 || config->debounceMs > 50) return false;
-    if (config->emulationMode > EMULATION_GAMEPAD) return false;
+    if (config->emulationMode > EMULATION_MORSE_TEXT) return false;
     if (config->keyMode > MODE_BUG) return false;
     return true;
 }

@@ -23,9 +23,10 @@ enum KeyMode {
 
 // Emulation modes
 enum EmulationMode {
-    EMULATION_KEYBOARD = 0,
-    EMULATION_MOUSE = 1,
-    EMULATION_GAMEPAD = 2
+    EMULATION_KEYBOARD   = 0,
+    EMULATION_MOUSE      = 1,
+    EMULATION_GAMEPAD    = 2,
+    EMULATION_MORSE_TEXT = 3   // ITU dot-dash notation: outputs . - ' ' and ' / ' as keystrokes
 };
 
 // Configuration structure
@@ -68,6 +69,9 @@ struct KeyBridgeConfig {
     bool audioModuleEnabled;
     bool ledModuleEnabled;
     bool serialModuleEnabled;
+
+    // Morse text options
+    bool morseAdaptive;           // Auto-adapt dit timing from measured keypresses
 };
 
 // Default configuration
@@ -101,7 +105,9 @@ const KeyBridgeConfig DEFAULT_CONFIG = {
     
     .audioModuleEnabled = false,  // Disabled by default, can be enabled
     .ledModuleEnabled = true,
-    .serialModuleEnabled = true
+    .serialModuleEnabled = true,
+
+    .morseAdaptive = true
 };
 
 // Helper function to calculate dit duration from WPM

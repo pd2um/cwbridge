@@ -22,7 +22,7 @@ That's it — no drivers, no build tools, no software to install.
 
 ## Features
 
-- **USB HID emulation** — keyboard or mouse mode, configurable key assignments, modifier keys
+- **USB HID emulation** — keyboard, mouse, or morse text mode; configurable key assignments, modifier keys
 - **Iambic keyer** — Iambic A/B, Ultimatic, Bug mode; squeeze memory; configurable WPM
 - **LED feedback** — blinks with each element, idle breathing pattern
 - **Flash storage** — configuration survives power cycles (`save` / `erase` commands)
@@ -92,7 +92,7 @@ Or use any terminal at 115200 baud.
 
 ```text
 set mode <0-4>        key mode  0=Straight  1=IambicA  2=IambicB  3=Ultimatic  4=Bug
-set emulation <k|m>   emulation k=Keyboard  m=Mouse
+set emulation <k|m|t> emulation k=Keyboard  m=Mouse  t=Morse text
 set leftkey <key>     dit key (e.g. z, [, <space>, <f1>)
 set rightkey <key>    dah key
 set key <key>         both paddles (straight key)
@@ -218,6 +218,7 @@ The module then receives `handleEvent()` calls for every paddle event and
 |-------------------------------|----------|-------|
 | USB HID — keyboard            | done     | |
 | USB HID — mouse               | done     | |
+| USB HID — morse text output   | done     | types ITU dot-dash notation (`. - / `) via keyboard HID |
 | Iambic keyer (A/B/Ultimatic/Bug) | done  | |
 | Input debouncing              | done     | |
 | Flash storage                 | done     | |
