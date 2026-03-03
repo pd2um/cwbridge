@@ -10,7 +10,7 @@ public:
     InputHandler();
     
     // Initialize input pins
-    void begin(KeyBridgeConfig* config);
+    void begin(CWBridgeConfig* config);
     
     // Update input state and return event if any
     KeyEvent update();
@@ -21,10 +21,10 @@ public:
     bool areBothPressed() const { return _leftState && _rightState; }
     
     // Update configuration
-    void updateConfig(KeyBridgeConfig* config);
+    void updateConfig(CWBridgeConfig* config);
 
 private:
-    KeyBridgeConfig* _config;
+    CWBridgeConfig* _config;
     
     void reinitPins();
     

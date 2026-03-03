@@ -105,11 +105,11 @@ bool ConfigStorage::writeStorage() {
 // ============================================================================
 // Checksum helpers
 // ============================================================================
-uint16_t ConfigStorage::calculateChecksum(const KeyBridgeConfig* config) {
-    return crc16((const uint8_t*)config, sizeof(KeyBridgeConfig));
+uint16_t ConfigStorage::calculateChecksum(const CWBridgeConfig* config) {
+    return crc16((const uint8_t*)config, sizeof(CWBridgeConfig));
 }
 
-bool ConfigStorage::validateConfig(const KeyBridgeConfig* config,
+bool ConfigStorage::validateConfig(const CWBridgeConfig* config,
                                     uint16_t storedChecksum) {
     if (calculateChecksum(config) != storedChecksum) return false;
     if (config->wpm < 5 || config->wpm > 60) return false;
@@ -122,7 +122,7 @@ bool ConfigStorage::validateConfig(const KeyBridgeConfig* config,
 // ============================================================================
 // Active configuration
 // ============================================================================
-bool ConfigStorage::loadConfig(KeyBridgeConfig* config) {
+bool ConfigStorage::loadConfig(CWBridgeConfig* config) {
     if (!_initialized) { *config = DEFAULT_CONFIG; return false; }
     readStorage();
     if (_cache.magic != CONFIG_MAGIC_NUMBER ||
@@ -130,12 +130,12 @@ bool ConfigStorage::loadConfig(KeyBridgeConfig* config) {
         *config = DEFAULT_CONFIG;
         return false;
     }
-    memcpy(config, &_cache.activeConfig, sizeof(KeyBridgeConfig));
+    memcpy(config, &_cache.activeConfig, sizeof(CWBridgeConfig));
     Serial.println(F("ConfigStorage: Loaded from flash"));
     return true;
 }
 
-bool ConfigStorage::saveConfig(const KeyBridgeConfig* config) {
+bool ConfigStorage::saveConfig(const CWBridgeConfig* config) {
     if (!_initialized) return false;
     readStorage();
     // First-time: initialise storage block (preserves any existing profiles)
@@ -143,7 +143,7 @@ bool ConfigStorage::saveConfig(const KeyBridgeConfig* config) {
         memset(&_cache, 0, sizeof(StorageData));
         _cache.magic = CONFIG_MAGIC_NUMBER;
     }
-    memcpy(&_cache.activeConfig, config, sizeof(KeyBridgeConfig));
+    memcpy(&_cache.activeConfig, config, sizeof(CWBridgeConfig));
     _cache.activeChecksum = calculateChecksum(config);
     _cacheValid = true;
     writeStorage();
@@ -151,7 +151,7 @@ bool ConfigStorage::saveConfig(const KeyBridgeConfig* config) {
     StorageData v;
     flash_store.read(v);
     if (v.magic != CONFIG_MAGIC_NUMBER ||
-        memcmp(&v.activeConfig, config, sizeof(KeyBridgeConfig)) != 0) {
+        memcmp(&v.activeConfig, config, sizeof(CWBridgeConfig)) != 0) {
         Serial.println(F("ConfigStorage: ERROR - verify failed"));
         return false;
     }
@@ -169,7 +169,7 @@ void ConfigStorage::eraseConfig() {
     if (!_initialized) return;
     readStorage();
     _cache.magic = 0;
-    memset(&_cache.activeConfig, 0, sizeof(KeyBridgeConfig));
+    memset(&_cache.activeConfig, 0, sizeof(CWBridgeConfig));
     _cache.activeChecksum = 0;
     writeStorage();
 }
@@ -188,7 +188,7 @@ int ConfigStorage::findProfile(const char* name) {
     return -1;
 }
 
-bool ConfigStorage::saveProfile(const char* name, const KeyBridgeConfig* config) {
+bool ConfigStorage::saveProfile(const char* name, const CWBridgeConfig* config) {
     if (!_initialized) return false;
     readStorage();
     if (_cache.magic != CONFIG_MAGIC_NUMBER) {
@@ -206,20 +206,20 @@ bool ConfigStorage::saveProfile(const char* name, const KeyBridgeConfig* config)
     _cache.profiles[slot].valid = true;
     strncpy(_cache.profiles[slot].name, name, PROFILE_NAME_LEN - 1);
     _cache.profiles[slot].name[PROFILE_NAME_LEN - 1] = '\0';
-    memcpy(&_cache.profiles[slot].config, config, sizeof(KeyBridgeConfig));
+    memcpy(&_cache.profiles[slot].config, config, sizeof(CWBridgeConfig));
     _cache.profiles[slot].checksum = calculateChecksum(config);
     _cacheValid = true;
     return writeStorage();
 }
 
-bool ConfigStorage::loadProfile(const char* name, KeyBridgeConfig* config) {
+bool ConfigStorage::loadProfile(const char* name, CWBridgeConfig* config) {
     if (!_initialized) return false;
     readStorage();
     int slot = findProfile(name);
     if (slot < 0) return false;
     if (!validateConfig(&_cache.profiles[slot].config,
                         _cache.profiles[slot].checksum)) return false;
-    memcpy(config, &_cache.profiles[slot].config, sizeof(KeyBridgeConfig));
+    memcpy(config, &_cache.profiles[slot].config, sizeof(CWBridgeConfig));
     return true;
 }
 
@@ -230,7 +230,7 @@ bool ConfigStorage::deleteProfile(const char* name) {
     if (slot < 0) return false;
     _cache.profiles[slot].valid = false;
     memset(_cache.profiles[slot].name, 0, PROFILE_NAME_LEN);
-    memset(&_cache.profiles[slot].config, 0, sizeof(KeyBridgeConfig));
+    memset(&_cache.profiles[slot].config, 0, sizeof(CWBridgeConfig));
     _cache.profiles[slot].checksum = 0;
     _cacheValid = true;
     return writeStorage();
@@ -268,19 +268,19 @@ void ConfigStorage::listProfiles(Stream& out) {
 // Payload layout (26 bytes, then base64url-encoded):
 //   byte 0:  (major & 0xF) << 4 | (minor & 0xF)
 //   byte 1:  bit7 = pre-release flag  |  bits6-0 = patch (0-127)
-//   bytes 2-25: KeyBridgeConfig (24 bytes)
+//   bytes 2-25: CWBridgeConfig (24 bytes)
 // CRC16-CCITT over all 26 bytes.
-// Pre-release builds (KEYBRIDGE_VERSION contains '-') set bit7; they are
+// Pre-release builds (CWBRIDGE_VERSION contains '-') set bit7; they are
 // not guaranteed to be compatible across builds.
 // ============================================================================
-String ConfigStorage::exportConfig(const KeyBridgeConfig* config) {
-    uint8_t buf[2 + sizeof(KeyBridgeConfig)];
+String ConfigStorage::exportConfig(const CWBridgeConfig* config) {
+    uint8_t buf[2 + sizeof(CWBridgeConfig)];
     int major = 0, minor = 0, patch = 0;
-    sscanf(KEYBRIDGE_VERSION, "%d.%d.%d", &major, &minor, &patch);
-    bool preRelease = (strchr(KEYBRIDGE_VERSION, '-') != nullptr);
+    sscanf(CWBRIDGE_VERSION, "%d.%d.%d", &major, &minor, &patch);
+    bool preRelease = (strchr(CWBRIDGE_VERSION, '-') != nullptr);
     buf[0] = (uint8_t)((major & 0xF) << 4) | (minor & 0xF);
     buf[1] = (patch & 0x7F) | (preRelease ? 0x80 : 0x00);
-    memcpy(buf + 2, config, sizeof(KeyBridgeConfig));
+    memcpy(buf + 2, config, sizeof(CWBridgeConfig));
     String enc = encodeBase64(buf, sizeof(buf));
     uint16_t crc = crc16(buf, sizeof(buf));
     char crcHex[5];
@@ -288,7 +288,7 @@ String ConfigStorage::exportConfig(const KeyBridgeConfig* config) {
     return String("KB1:") + enc + ':' + crcHex;
 }
 
-bool ConfigStorage::importConfig(const String& str, KeyBridgeConfig* config) {
+bool ConfigStorage::importConfig(const String& str, CWBridgeConfig* config) {
     if (!str.startsWith("KB1:")) return false;
     int lastColon = str.lastIndexOf(':');
     if (lastColon < 4) return false;
@@ -299,13 +299,13 @@ bool ConfigStorage::importConfig(const String& str, KeyBridgeConfig* config) {
 
     uint16_t expectedCrc = (uint16_t)strtol(crcStr.c_str(), nullptr, 16);
 
-    uint8_t buf[2 + sizeof(KeyBridgeConfig) + 4];
+    uint8_t buf[2 + sizeof(CWBridgeConfig) + 4];
     size_t  outLen = 0;
     if (!decodeBase64(enc, buf, sizeof(buf), outLen)) return false;
-    if (outLen != 2 + sizeof(KeyBridgeConfig)) return false;
+    if (outLen != 2 + sizeof(CWBridgeConfig)) return false;
     if (crc16(buf, outLen) != expectedCrc) return false;
 
-    memcpy(config, buf + 2, sizeof(KeyBridgeConfig));
+    memcpy(config, buf + 2, sizeof(CWBridgeConfig));
     return true;
 }
 

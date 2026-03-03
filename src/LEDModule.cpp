@@ -12,7 +12,7 @@ LEDModule::LEDModule()
       _lastPressTime(0) {
 }
 
-bool LEDModule::begin(KeyBridgeConfig* config) {
+bool LEDModule::begin(CWBridgeConfig* config) {
     _config = config;
     
     // Only initialize if LED module is enabled in config
@@ -78,7 +78,7 @@ void LEDModule::handleEvent(KeyEvent event) {
     }
 }
 
-void LEDModule::onConfigUpdate(KeyBridgeConfig* config) {
+void LEDModule::onConfigUpdate(CWBridgeConfig* config) {
     _config = config;
     _enabled = _config->ledModuleEnabled && _config->ledEnabled;
     

@@ -7,7 +7,7 @@ AudioModule::AudioModule()
       _pwmPin(A0) {  // Default PWM pin, can be configured
 }
 
-bool AudioModule::begin(KeyBridgeConfig* config) {
+bool AudioModule::begin(CWBridgeConfig* config) {
     _config = config;
     
     // Only initialize if audio module is enabled in config
@@ -60,7 +60,7 @@ void AudioModule::handleEvent(KeyEvent event) {
     }
 }
 
-void AudioModule::onConfigUpdate(KeyBridgeConfig* config) {
+void AudioModule::onConfigUpdate(CWBridgeConfig* config) {
     // Stop any active tone before updating config
     if (_toneActive) {
         stopTone();

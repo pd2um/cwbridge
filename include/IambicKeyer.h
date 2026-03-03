@@ -30,7 +30,7 @@ public:
 
     // Call once at startup.
     // dispatch: function that routes KeyEvents to all modules (broadcastEvent).
-    void begin(InputHandler* input, KeyBridgeConfig* config,
+    void begin(InputHandler* input, CWBridgeConfig* config,
                void (*dispatch)(KeyEvent));
 
     // Call every loop iteration when mode != MODE_STRAIGHT_KEY.
@@ -38,7 +38,7 @@ public:
 
     // Call when config changes (e.g. mode switch, WPM change).
     // Releases any held keys and resets state.
-    void onConfigUpdate(KeyBridgeConfig* config);
+    void onConfigUpdate(CWBridgeConfig* config);
 
 private:
     enum State {
@@ -50,7 +50,7 @@ private:
     };
 
     InputHandler*     _input;
-    KeyBridgeConfig*  _config;
+    CWBridgeConfig*  _config;
     void (*_dispatch)(KeyEvent);
 
     State         _state;

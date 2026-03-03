@@ -1,4 +1,4 @@
-# KeyBridge
+# CWBridge
 
 USB HID interface for morse keys and iambic paddles, based on the Seeeduino XIAO SAMD21.
 Paddle presses are translated to configurable keyboard or mouse events, making it
@@ -12,10 +12,10 @@ compatible with any CW training or logging application without special drivers.
 
 No installation needed — everything runs from the browser.
 
-1. Open **[pd2um.codeberg.page/keybridge](https://pd2um.codeberg.page/keybridge/)** in Chrome or Edge.
+1. Open **[pd2um.codeberg.page/cwbridge](https://pd2um.codeberg.page/cwbridge/)** in Chrome or Edge.
 2. **First use:** go to the **Transfer** tab and click **Flash firmware** to install the firmware on a blank XIAO.
    Double-press the reset button if prompted, then select the *Arduino* disk.
-3. Connect KeyBridge via USB, click **Connect Device**, and select the serial port.
+3. Connect CWBridge via USB, click **Connect Device**, and select the serial port.
 4. Adjust settings and click **Apply & Save**.
 
 That's it — no drivers, no build tools, no software to install.
@@ -44,7 +44,7 @@ That's it — no drivers, no build tools, no software to install.
 - Morse straight key or iambic paddle
 - USB-C cable
 
-KeyBridge runs on the same hardware as [PE1HVH's Configurable Morse Code Interface](https://github.com/pe1hvh/configurable_morse_code_interface), a well-documented DIY project by PE1HVH. His project is where this hardware
+CWBridge runs on the same hardware as [PE1HVH's Configurable Morse Code Interface](https://github.com/pe1hvh/configurable_morse_code_interface), a well-documented DIY project by PE1HVH. His project is where this hardware
 combination originated: Seeeduino XIAO SAMD21 on pins 6/7/GND, housed in a 3D-printed case.
 If you want a ready-made enclosure design or an alternative firmware with a WebUSB
 online configurator, take a look at his project.
@@ -66,8 +66,8 @@ A 3.5 mm or 6.35 mm stereo jack works well. Tip = dit, ring = dah, sleeve = GND.
 Only needed if you want to modify the firmware.
 
 ```bash
-git clone https://codeberg.org/pd2um/keybridge.git
-cd keybridge
+git clone https://codeberg.org/pd2um/cwbridge.git
+cd cwbridge
 platformio run --target upload
 ```
 
@@ -140,7 +140,7 @@ Configuration loads automatically on startup. Use `erase` to revert to compiled 
 Edit `include/Config.h` and rebuild:
 
 ```cpp
-const KeyBridgeConfig DEFAULT_CONFIG = {
+const CWBridgeConfig DEFAULT_CONFIG = {
     .wpm            = 25,
     .leftPaddleKey  = '[',
     .rightPaddleKey = ']',
@@ -165,7 +165,7 @@ On-device sidetone generation is on the roadmap.
 
 ## Web Configurator
 
-The configurator is hosted at **[pd2um.codeberg.page/keybridge](https://pd2um.codeberg.page/keybridge/)** — open it in Chrome or Edge, click **Connect Device**, select the KeyBridge serial port, and adjust settings from the browser.
+The configurator is hosted at **[pd2um.codeberg.page/cwbridge](https://pd2um.codeberg.page/cwbridge/)** — open it in Chrome or Edge, click **Connect Device**, select the CWBridge serial port, and adjust settings from the browser.
 
 You can also run it offline: open `web/index.html` directly from the repository folder in Chrome or Edge — no server or internet connection required.
 
@@ -234,7 +234,7 @@ The module then receives `handleEvent()` calls for every paddle event and
 ## Project Structure
 
 ```text
-keybridge/
+cwbridge/
 ├── include/          header files
 ├── src/              firmware source
 │   └── main.cpp      main loop and serial command handler

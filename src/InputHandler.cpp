@@ -13,7 +13,7 @@ InputHandler::InputHandler()
       _pendingLeftTime(0),
       _pendingRightTime(0) {}
 
-void InputHandler::begin(KeyBridgeConfig* config) {
+void InputHandler::begin(CWBridgeConfig* config) {
     _config = config;
     reinitPins();
 }
@@ -37,7 +37,7 @@ void InputHandler::reinitPins() {
     _pendingRightTime = 0;
 }
 
-void InputHandler::updateConfig(KeyBridgeConfig* config) {
+void InputHandler::updateConfig(CWBridgeConfig* config) {
     bool pinsChanged = (_config == nullptr)
         || (_config->pinLeftPaddle  != config->pinLeftPaddle)
         || (_config->pinRightPaddle != config->pinRightPaddle);

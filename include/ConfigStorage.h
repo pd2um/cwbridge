@@ -15,14 +15,14 @@
 struct ConfigProfile {
     bool            valid;
     char            name[PROFILE_NAME_LEN];
-    KeyBridgeConfig config;
+    CWBridgeConfig config;
     uint16_t        checksum;
 };
 
 // Full flash storage layout: active config + all named profiles in one block
 struct StorageData {
     uint32_t        magic;
-    KeyBridgeConfig activeConfig;
+    CWBridgeConfig activeConfig;
     uint16_t        activeChecksum;
     ConfigProfile   profiles[MAX_PROFILES];
 };
@@ -33,14 +33,14 @@ public:
     bool begin();
 
     // Active configuration ---------------------------------------------------
-    bool loadConfig(KeyBridgeConfig* config);
-    bool saveConfig(const KeyBridgeConfig* config);
+    bool loadConfig(CWBridgeConfig* config);
+    bool saveConfig(const CWBridgeConfig* config);
     bool hasValidConfig();
     void eraseConfig();
 
     // Named profiles ---------------------------------------------------------
-    bool saveProfile(const char* name, const KeyBridgeConfig* config);
-    bool loadProfile(const char* name, KeyBridgeConfig* config);
+    bool saveProfile(const char* name, const CWBridgeConfig* config);
+    bool loadProfile(const char* name, CWBridgeConfig* config);
     bool deleteProfile(const char* name);
     void listProfiles(Stream& out);
     int  findProfile(const char* name);   // returns slot index, or -1
@@ -48,8 +48,8 @@ public:
     // Export / Import --------------------------------------------------------
     // exportConfig() → compact string "KB1:<base64url>:<crc16hex>"
     // importConfig() → parses & validates; returns false if invalid/corrupt
-    String exportConfig(const KeyBridgeConfig* config);
-    bool   importConfig(const String& str, KeyBridgeConfig* config);
+    String exportConfig(const CWBridgeConfig* config);
+    bool   importConfig(const String& str, CWBridgeConfig* config);
 
     // Stats ------------------------------------------------------------------
     void getStats(uint16_t* used, uint16_t* total);
@@ -61,8 +61,8 @@ private:
 
     bool     readStorage();
     bool     writeStorage();
-    uint16_t calculateChecksum(const KeyBridgeConfig* config);
-    bool     validateConfig(const KeyBridgeConfig* config, uint16_t storedChecksum);
+    uint16_t calculateChecksum(const CWBridgeConfig* config);
+    bool     validateConfig(const CWBridgeConfig* config, uint16_t storedChecksum);
 
     // Base64 URL-safe (no padding) + CRC16-CCITT
     static String   encodeBase64(const uint8_t* data, size_t len);

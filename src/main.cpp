@@ -10,11 +10,11 @@
 #include "LEDModule.h"
 
 // ============================================================================
-// KeyBridge - Modular USB HID Morse Code Interface
+// CWBridge - Modular USB HID Morse Code Interface
 // ============================================================================
 
 // Configuration
-KeyBridgeConfig config = DEFAULT_CONFIG;
+CWBridgeConfig config = DEFAULT_CONFIG;
 
 // Configuration storage
 ConfigStorage configStorage;
@@ -200,7 +200,7 @@ void processSerialCommands() {
         if (cmd.equalsIgnoreCase("version")) {
             // Compact base version M.m.p only — always machine-parseable
             int maj = 0, min = 0, pat = 0;
-            sscanf(KEYBRIDGE_VERSION, "%d.%d.%d", &maj, &min, &pat);
+            sscanf(CWBRIDGE_VERSION, "%d.%d.%d", &maj, &min, &pat);
             char base[12];
             snprintf(base, sizeof(base), "%d.%d.%d", maj, min, pat);
             Serial.print(F("VERSION:"));
@@ -208,7 +208,7 @@ void processSerialCommands() {
         } else if (cmd.equalsIgnoreCase("versiondetail")) {
             // Full version string including any pre-release suffix
             Serial.print(F("VERSIONDETAIL:"));
-            Serial.println(F(KEYBRIDGE_VERSION));
+            Serial.println(F(CWBRIDGE_VERSION));
         } else if (cmd.equalsIgnoreCase("adapteddit")) {
             // Current adaptive dit estimate for Morse text mode (0 = not yet calibrated)
             Serial.print(F("ADAPTEDDIT:"));
@@ -220,9 +220,9 @@ void processSerialCommands() {
             Serial.print(F("Morse debug: "));
             Serial.println(on ? F("on") : F("off"));
         } else if (cmd.equalsIgnoreCase("status")) {
-            Serial.println(F("\n=== KeyBridge Status ==="));
+            Serial.println(F("\n=== CWBridge Status ==="));
             Serial.print(F("Version: "));
-            Serial.println(F(KEYBRIDGE_VERSION));
+            Serial.println(F(CWBRIDGE_VERSION));
             Serial.print(F("Pins: left="));
             Serial.print(config.pinLeftPaddle);
             Serial.print(F(", right="));
@@ -290,7 +290,7 @@ void processSerialCommands() {
             Serial.println();
             
         } else if (cmd.equalsIgnoreCase("help")) {
-            Serial.println(F("\n=== KeyBridge Commands ==="));
+            Serial.println(F("\n=== CWBridge Commands ==="));
             Serial.println(F("Configuration:"));
             Serial.println(F("  set mode <0-4>       - Key mode (0=Straight, 1=IambicA, 2=IambicB, 3=Ultimatic, 4=Bug)"));
             Serial.println(F("  set emulation <k|m|t>  - Emulation (k=Keyboard, m=Mouse, t=Morse text)"));
@@ -332,7 +332,7 @@ void processSerialCommands() {
             Serial.println();
             
         } else if (cmd.equalsIgnoreCase("info")) {
-            Serial.println(F("\n=== KeyBridge Info ==="));
+            Serial.println(F("\n=== CWBridge Info ==="));
             Serial.println(F("Device: Seeeduino XIAO SAMD21"));
             Serial.println(F("MCU: ATSAMD21G18A-MU"));
             Serial.println(F("RAM: 32KB SRAM"));
@@ -645,7 +645,7 @@ void processSerialCommands() {
         } else if (cmd.startsWith("import ")) {
             String importStr = cmd.substring(7);
             importStr.trim();
-            KeyBridgeConfig importedConfig;
+            CWBridgeConfig importedConfig;
             if (configStorage.importConfig(importStr, &importedConfig)) {
                 config = importedConfig;
                 updateModuleConfigs();
@@ -677,9 +677,9 @@ void setup() {
     }
     
     Serial.println(F("\n========================================"));
-    Serial.println(F("  KeyBridge - USB HID Morse Interface"));
+    Serial.println(F("  CWBridge - USB HID Morse Interface"));
     Serial.print(F("  Version: "));
-    Serial.println(F(KEYBRIDGE_VERSION));
+    Serial.println(F(CWBRIDGE_VERSION));
     Serial.println(F("========================================\n"));
     
     // Initialize configuration storage
@@ -716,7 +716,7 @@ void setup() {
     // Initialize all modules
     initializeModules();
     
-    Serial.println(F("\nKeyBridge ready!"));
+    Serial.println(F("\nCWBridge ready!"));
     Serial.println(F("Type 'help' for available commands.\n"));
     
     // Initial status display

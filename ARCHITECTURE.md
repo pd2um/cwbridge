@@ -1,8 +1,8 @@
-# KeyBridge Architecture Document
+# CWBridge Architecture Document
 
 ## Project Overview
 
-**KeyBridge** is a USB HID interface for morse keys and iambic paddles, running on the Seeeduino XIAO SAMD21. Paddle presses are translated to keyboard, mouse, or morse text events and sent to the host over USB.
+**CWBridge** is a USB HID interface for morse keys and iambic paddles, running on the Seeeduino XIAO SAMD21. Paddle presses are translated to keyboard, mouse, or morse text events and sent to the host over USB.
 
 ## Hardware Platform
 
@@ -176,7 +176,7 @@
 #### Configuration Parameters
 
 ```cpp
-struct KeyBridgeConfig {
+struct CWBridgeConfig {
     // Pin assignments (configurable at runtime)
     uint8_t pinLeftPaddle;        // GPIO pin for left paddle / straight key (default 6)
     uint8_t pinRightPaddle;       // GPIO pin for right paddle (default 7)
@@ -309,7 +309,7 @@ struct KeyBridgeConfig {
 The code is structured as follows:
 
 ```text
-keybridge/
+cwbridge/
 ├── include/
 │   ├── Config.h              # Configuration structures and constants
 │   ├── ModuleInterface.h     # Base interface for all modules
@@ -339,7 +339,7 @@ graph TB
         Setup --> Loop
     end
     
-    MainApp --> Config[KeyBridgeConfig<br/>Central Configuration<br/>---<br/>keyMode, wpm<br/>emulationMode<br/>paddle key mapping<br/>module enable flags<br/>audio/LED parameters]
+    MainApp --> Config[CWBridgeConfig<br/>Central Configuration<br/>---<br/>keyMode, wpm<br/>emulationMode<br/>paddle key mapping<br/>module enable flags<br/>audio/LED parameters]
     
     Config --> InputHandler
     Config --> Modules
@@ -387,7 +387,7 @@ classDiagram
     class ModuleInterface {
         <<abstract>>
         #bool _enabled
-        #KeyBridgeConfig* _config
+        #CWBridgeConfig* _config
         +begin(config)* bool
         +update()* void
         +handleEvent(KeyEvent)* void
@@ -512,7 +512,7 @@ flowchart LR
         ED --> EG
     end
     
-    subgraph Config["KeyBridgeConfig"]
+    subgraph Config["CWBridgeConfig"]
         KM[keyMode]
         WPM[wpm]
         EM[emulationMode]
@@ -674,7 +674,7 @@ flowchart TD
 
 #### Configuration System
 
-- Centralized `KeyBridgeConfig` structure
+- Centralized `CWBridgeConfig` structure
 - Default configuration values
 - Module enable/disable flags
 - Parameter management for all modules
@@ -810,7 +810,7 @@ flowchart TD
 
 ```text
 > help
-=== KeyBridge Commands ===
+=== CWBridge Commands ===
 Configuration:
   set mode <0-4>       - Key mode
   set emulation <k|m>  - Emulation
@@ -826,7 +826,7 @@ Right paddle key set to: 'x'
 WPM set to: 25 (dit = 48 ms)
 
 > status
-=== KeyBridge Status ===
+=== CWBridge Status ===
 Key Mode: Iambic B
 Emulation: Keyboard
 Left Paddle Key: 'z', Right Paddle Key: 'x'
@@ -861,7 +861,7 @@ Device responds with a single line:
 KB1:<32-char Base64url>:<4-char CRC16-CCITT hex>
 ```
 
-This encodes all 24 bytes of `KeyBridgeConfig` in Base64url (URL-safe, no padding). The browser decodes the bytes with a `DataView` and populates every form field in one shot.
+This encodes all 24 bytes of `CWBridgeConfig` in Base64url (URL-safe, no padding). The browser decodes the bytes with a `DataView` and populates every form field in one shot.
 
 #### Import (browser → device)
 

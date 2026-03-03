@@ -12,7 +12,7 @@ HIDModule::HIDModule()
       _debug(false) {
 }
 
-bool HIDModule::begin(KeyBridgeConfig* config) {
+bool HIDModule::begin(CWBridgeConfig* config) {
     _config = config;
     
     // Initialize USB HID based on emulation mode
@@ -164,7 +164,7 @@ void HIDModule::handleMorseTextEvent(KeyEvent event) {
     }
 }
 
-void HIDModule::onConfigUpdate(KeyBridgeConfig* config) {
+void HIDModule::onConfigUpdate(CWBridgeConfig* config) {
     // Release any pressed keys before changing configuration
     if (_leftKeyPressed) {
         releaseKey(_config->leftPaddleKey);

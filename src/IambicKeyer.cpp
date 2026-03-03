@@ -8,14 +8,14 @@ IambicKeyer::IambicKeyer()
       _bugDahDown(false),
       _prevDit(false), _prevDah(false), _lastPressedDah(false) {}
 
-void IambicKeyer::begin(InputHandler* input, KeyBridgeConfig* config,
+void IambicKeyer::begin(InputHandler* input, CWBridgeConfig* config,
                         void (*dispatch)(KeyEvent)) {
     _input    = input;
     _config   = config;
     _dispatch = dispatch;
 }
 
-void IambicKeyer::onConfigUpdate(KeyBridgeConfig* config) {
+void IambicKeyer::onConfigUpdate(CWBridgeConfig* config) {
     _config = config;
     releaseAll();
 }

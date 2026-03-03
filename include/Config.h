@@ -30,7 +30,7 @@ enum EmulationMode {
 };
 
 // Configuration structure
-struct KeyBridgeConfig {
+struct CWBridgeConfig {
     // Pin assignments
     uint8_t pinLeftPaddle;        // GPIO pin for left paddle / straight key
     uint8_t pinRightPaddle;       // GPIO pin for right paddle
@@ -75,7 +75,7 @@ struct KeyBridgeConfig {
 };
 
 // Default configuration
-const KeyBridgeConfig DEFAULT_CONFIG = {
+const CWBridgeConfig DEFAULT_CONFIG = {
     .pinLeftPaddle  = DEFAULT_PIN_LEFT_PADDLE,
     .pinRightPaddle = DEFAULT_PIN_RIGHT_PADDLE,
 

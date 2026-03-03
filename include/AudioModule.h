@@ -9,10 +9,10 @@ class AudioModule : public ModuleInterface {
 public:
     AudioModule();
     
-    bool begin(KeyBridgeConfig* config) override;
+    bool begin(CWBridgeConfig* config) override;
     void update() override;
     void handleEvent(KeyEvent event) override;
-    void onConfigUpdate(KeyBridgeConfig* config) override;
+    void onConfigUpdate(CWBridgeConfig* config) override;
     const char* getName() const override { return "Audio"; }
     
     // Audio control methods (for future implementation)

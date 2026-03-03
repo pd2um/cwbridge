@@ -179,7 +179,7 @@ jobs:
 
       - name: Prepare release assets
         run: |
-          find dist/firmware -name 'firmware.bin' -exec cp {} dist/keybridge-firmware-${{ github.ref_name }}.bin \;
+          find dist/firmware -name 'firmware.bin' -exec cp {} dist/cwbridge-firmware-${{ github.ref_name }}.bin \;
           cp dist/sidetone-linux-x64/sidetone        dist/sidetone-linux-${{ github.ref_name }}        2>/dev/null || true
           cp dist/sidetone-linux-armhf/sidetone       dist/sidetone-armhf-${{ github.ref_name }}        2>/dev/null || true
           cp dist/sidetone-windows-x64/sidetone.exe  dist/sidetone-windows-${{ github.ref_name }}.exe  2>/dev/null || true
@@ -188,7 +188,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
-          REPO: pd2um/keybridge
+          REPO: pd2um/cwbridge
         run: |
           RELEASE_ID=$(curl -s -X POST \
             -H "Authorization: token $TOKEN" \
@@ -197,7 +197,7 @@ jobs:
             -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"body\":\"Release $TAG\"}" \
             | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
 
-          for FILE in dist/keybridge-firmware-$TAG.bin \
+          for FILE in dist/cwbridge-firmware-$TAG.bin \
                       dist/sidetone-linux-$TAG \
                       dist/sidetone-armhf-$TAG \
                       dist/sidetone-windows-$TAG.exe; do
@@ -233,13 +233,13 @@ jobs:
 
       - name: Deploy web/index.html to pages branch
         run: |
-          cp web/index.html /tmp/keybridge-index.html
+          cp web/index.html /tmp/cwbridge-index.html
           git config user.name "CI"
           git config user.email "pd2um@noreply.codeberg.org"
           git fetch origin pages || true
           git checkout pages 2>/dev/null || git checkout --orphan pages
           git rm -rf . --quiet 2>/dev/null || true
-          cp /tmp/keybridge-index.html index.html
+          cp /tmp/cwbridge-index.html index.html
           git add index.html
           git diff --cached --quiet || git commit -m "pages: deploy ${{ github.ref_name }}"
           git push origin pages

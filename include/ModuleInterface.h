@@ -22,7 +22,7 @@ public:
     
     // Initialize the module
     // Returns true if initialization was successful
-    virtual bool begin(KeyBridgeConfig* config) = 0;
+    virtual bool begin(CWBridgeConfig* config) = 0;
     
     // Update the module (called in main loop)
     virtual void update() = 0;
@@ -31,7 +31,7 @@ public:
     virtual void handleEvent(KeyEvent event) = 0;
     
     // Called when configuration changes
-    virtual void onConfigUpdate(KeyBridgeConfig* config) = 0;
+    virtual void onConfigUpdate(CWBridgeConfig* config) = 0;
     
     // Enable/disable the module at runtime
     virtual void setEnabled(bool enabled) {
@@ -48,7 +48,7 @@ public:
     
 protected:
     bool _enabled = true;
-    KeyBridgeConfig* _config = nullptr;
+    CWBridgeConfig* _config = nullptr;
 };
 
 #endif // MODULE_INTERFACE_H
