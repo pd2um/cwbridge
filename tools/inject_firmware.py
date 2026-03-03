@@ -78,7 +78,7 @@ def main() -> None:
     version = 'unknown'
     ver_path = html_path.parent.parent / 'include' / 'Version.h'
     if ver_path.exists():
-        m = re.search(r'KEYBRIDGE_VERSION\s+"([^"]+)"', ver_path.read_text())
+        m = re.search(r'CWBRIDGE_VERSION\s+"([^"]+)"', ver_path.read_text())
         if m:
             version = m.group(1)
 

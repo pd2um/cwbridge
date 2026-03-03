@@ -87,7 +87,7 @@ def _embed(source, target, env):  # noqa: ARG001 (SCons callback signature)
     version = "unknown"
     ver_path = project_dir / "include" / "Version.h"
     if ver_path.exists():
-        m = re.search(r'KEYBRIDGE_VERSION\s+"([^"]+)"', ver_path.read_text())
+        m = re.search(r'CWBRIDGE_VERSION\s+"([^"]+)"', ver_path.read_text())
         if m:
             version = m.group(1)
 

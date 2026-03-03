@@ -72,7 +72,7 @@ def main():
             print("or specify the port as an argument.")
             sys.exit(1)
 
-    print("KeyBridge emergency bootloader tool")
+    print("CWBridge emergency bootloader tool")
     print("====================================")
 
     if len(ports) == 1:

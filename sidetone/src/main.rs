@@ -1,4 +1,4 @@
-//! sidetone — low-latency audio sidetone for KeyBridge.
+//! sidetone — low-latency audio sidetone for CWBridge.
 //!
 //! Audio runs on a dedicated thread with a pre-running oscillator gated by
 //! two atomics (DIT_ON / DAH_ON).  Key events set those atomics directly —
@@ -180,7 +180,7 @@ fn main() {
             "--dit"  => { i += 1; if let Some(s) = args.get(i) { dit_s = s.clone(); } }
             "--dah"  => { i += 1; if let Some(s) = args.get(i) { dah_s = s.clone(); } }
             "--help" | "-h" => {
-                println!("sidetone — KeyBridge audio sidetone\n");
+                println!("sidetone — CWBridge audio sidetone\n");
                 println!("  --freq HZ   tone frequency in Hz (default 700)");
                 println!("  --vol PCT   volume 0-100 (default 50)");
                 println!("  --dit KEY   dit key (default z)");

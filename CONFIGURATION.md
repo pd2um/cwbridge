@@ -1,12 +1,12 @@
-# KeyBridge Configuration Guide
+# CWBridge Configuration Guide
 
-This guide explains the different ways to configure KeyBridge.
+This guide explains the different ways to configure CWBridge.
 
 ## Configuration Methods
 
 ### 1. Runtime Configuration via Serial (Recommended)
 
-The easiest way to configure KeyBridge is through the serial interface at runtime. Changes take effect immediately without recompiling.
+The easiest way to configure CWBridge is through the serial interface at runtime. Changes take effect immediately without recompiling.
 
 **Connect:**
 
@@ -20,7 +20,7 @@ platformio device monitor
 ```text
 > status
 
-=== KeyBridge Status ===
+=== CWBridge Status ===
 Key Mode: Iambic B
 Emulation: Keyboard
 Left Paddle Key: 'z', Right Paddle Key: 'x'
@@ -217,7 +217,7 @@ Built-in LED blinks with paddle activity.
 For permanent changes, edit `include/Config.h`:
 
 ```cpp
-const KeyBridgeConfig DEFAULT_CONFIG = {
+const CWBridgeConfig DEFAULT_CONFIG = {
     .keyMode = MODE_IAMBIC_B,
     .leftPaddleReversed = false,
     

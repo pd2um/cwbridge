@@ -1,8 +1,8 @@
 # sidetone
 
-Low-latency audio sidetone companion for KeyBridge.
+Low-latency audio sidetone companion for CWBridge.
 
-Listens for the key events that KeyBridge sends over USB HID and plays a
+Listens for the key events that CWBridge sends over USB HID and plays a
 continuous sine tone as long as a paddle key is held.  The oscillator runs
 permanently in the audio thread and is gated by lock-free atomics, keeping
 key-to-sound latency well under 10 ms on all platforms.
@@ -43,7 +43,7 @@ System Settings → Privacy & Security → Accessibility.
 
 ## Notes
 
-- Does **not** implement keyer logic — that runs on the KeyBridge device.
-- `--dit` and `--dah` must match the keys configured in KeyBridge
+- Does **not** implement keyer logic — that runs on the CWBridge device.
+- `--dit` and `--dah` must match the keys configured in CWBridge
   (`set leftkey` / `set rightkey`).
 - Keys are observed passively; they still reach whatever application is in focus.
