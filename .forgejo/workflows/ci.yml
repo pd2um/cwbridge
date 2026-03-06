@@ -8,10 +8,47 @@ on:
     branches: [ main ]
 
 jobs:
+  # ── Detect what changed (for branch pushes / PRs) ──────────────────────
+  changes:
+    name: Detect changes
+    runs-on: codeberg-small
+    outputs:
+      firmware: ${{ steps.diff.outputs.firmware }}
+      sidetone: ${{ steps.diff.outputs.sidetone }}
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 2
+      - name: Check changed paths
+        id: diff
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            # On tags, let the tag prefix decide — mark both as changed
+            echo "firmware=true"  >> $GITHUB_OUTPUT
+            echo "sidetone=true"  >> $GITHUB_OUTPUT
+          else
+            CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
+            if echo "$CHANGED" | grep -qE '^(src/|include/|lib/|platformio\.ini)'; then
+              echo "firmware=true" >> $GITHUB_OUTPUT
+            else
+              echo "firmware=false" >> $GITHUB_OUTPUT
+            fi
+            if echo "$CHANGED" | grep -qE '^sidetone/'; then
+              echo "sidetone=true" >> $GITHUB_OUTPUT
+            else
+              echo "sidetone=false" >> $GITHUB_OUTPUT
+            fi
+          fi
+
   # ── Firmware (PlatformIO / SAMD21) ──────────────────────────────────────
   firmware:
     name: Firmware build
     runs-on: codeberg-small
+    needs: [ changes ]
+    if: |
+      needs.changes.outputs.firmware == 'true'
+      || startsWith(github.ref, 'refs/tags/fw/')
+      || startsWith(github.ref, 'refs/tags/web/')
 
     steps:
       - uses: actions/checkout@v3
@@ -40,6 +77,10 @@ jobs:
   sidetone:
     name: Sidetone (${{ matrix.name }})
     runs-on: codeberg-small
+    needs: [ changes ]
+    if: |
+      needs.changes.outputs.sidetone == 'true'
+      || startsWith(github.ref, 'refs/tags/sidetone/')
 
     strategy:
       fail-fast: false
@@ -148,7 +189,10 @@ jobs:
     name: Release
     runs-on: codeberg-small
     needs: [ firmware, sidetone ]
-    if: startsWith(github.ref, 'refs/tags/fw/') || startsWith(github.ref, 'refs/tags/web/') || startsWith(github.ref, 'refs/tags/sidetone/')
+    if: |
+      always()
+      && !contains(needs.*.result, 'failure')
+      && (startsWith(github.ref, 'refs/tags/fw/') || startsWith(github.ref, 'refs/tags/web/') || startsWith(github.ref, 'refs/tags/sidetone/'))
 
     steps:
       - uses: actions/checkout@v3
