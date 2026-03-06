@@ -6,14 +6,18 @@
 //!
 //! Build:  cargo build --release
 //! Run:    ./target/release/sidetone [--freq HZ] [--vol PCT] [--dit KEY] [--dah KEY]
+//!         ./target/release/sidetone --no-device         # standalone, no USB lookup
+//!         ./target/release/sidetone --ignore-config     # connect but ignore device settings
 //!
 //! macOS: grant Accessibility to Terminal:
 //!   System Settings → Privacy & Security → Accessibility
 
 use std::env;
 use std::f32::consts::TAU;
+use std::io::{BufRead, BufReader, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, StreamConfig};
@@ -83,6 +87,15 @@ fn key_from_str(s: &str) -> Key {
         "pageup"   | "pgup"            => Key::PageUp,
         "pagedown" | "pgdn"            => Key::PageDown,
         "capslock"                     => Key::CapsLock,
+        // Modifier keys
+        "ctrl" | "lctrl"               => Key::ControlLeft,
+        "rctrl"                        => Key::ControlRight,
+        "shift" | "lshift"             => Key::ShiftLeft,
+        "rshift"                       => Key::ShiftRight,
+        "alt" | "lalt" | "option"      => Key::Alt,
+        "ralt" | "altgr"               => Key::AltGr,
+        "gui" | "lgui" | "cmd" | "win" | "meta" => Key::MetaLeft,
+        "rgui" | "rmeta"               => Key::MetaRight,
         // Arrow keys
         "up"    | "uparrow"    => Key::UpArrow,
         "down"  | "downarrow"  => Key::DownArrow,
@@ -164,6 +177,190 @@ fn run_audio(freq: f32, vol: f32) {
 
 // ── main ─────────────────────────────────────────────────────────────────────
 
+// CWBridge Seeed XIAO SAMD21 VID
+const CWBRIDGE_VID: u16 = 0x2886;
+// Bootloader PID to skip
+const CWBRIDGE_BOOTLOADER_PID: u16 = 0x002D;
+
+struct DeviceConfig {
+    frequency: f32,
+    volume: f32,
+    dit: String,
+    dah: String,
+}
+
+// Base64url alphabet (matches firmware B64[])
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+fn b64_decode(s: &str) -> Option<Vec<u8>> {
+    let mut tbl = [255u8; 128];
+    for (i, &ch) in B64.iter().enumerate() {
+        tbl[ch as usize] = i as u8;
+    }
+    let bytes = s.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let v0 = *tbl.get(*bytes.get(i)? as usize)? as u32; i += 1;
+        if v0 == 255 { return None; }
+        let v1 = if i < bytes.len() { *tbl.get(*bytes.get(i)? as usize)? as u32 } else { 255 }; i += 1;
+        if v1 == 255 { return None; }
+        out.push(((v0 << 2) | (v1 >> 4)) as u8);
+        if i >= bytes.len() { break; }
+        let v2 = *tbl.get(*bytes.get(i)? as usize)? as u32; i += 1;
+        if v2 == 255 { break; }
+        out.push((((v1 & 0xF) << 4) | (v2 >> 2)) as u8);
+        if i >= bytes.len() { break; }
+        let v3 = *tbl.get(*bytes.get(i)? as usize)? as u32; i += 1;
+        if v3 == 255 { break; }
+        out.push((((v2 & 0x3) << 6) | v3) as u8);
+    }
+    Some(out)
+}
+
+fn crc16_ccitt(data: &[u8]) -> u16 {
+    let mut crc: u16 = 0xFFFF;
+    for &b in data {
+        crc ^= (b as u16) << 8;
+        for _ in 0..8 {
+            crc = if crc & 0x8000 != 0 { (crc << 1) ^ 0x1021 } else { crc << 1 };
+        }
+    }
+    crc
+}
+
+/// Map CWBridge config byte (Arduino HID key code / ASCII) to an rdev trigger string.
+fn keycode_to_trigger_name(code: u8) -> Option<String> {
+    match code {
+        // Printable ASCII
+        0x20 => Some("space".into()),
+        0x21..=0x7E => Some(String::from(code as char)),
+        // Arduino modifier keys
+        0x80 => Some("lctrl".into()),   // KEY_LEFT_CTRL  → rdev doesn't distinguish left/right ctrl well,
+        0x81 => Some("lshift".into()),  // but key_from_str handles it
+        0x82 => Some("lalt".into()),
+        0x83 => Some("lgui".into()),    // left GUI/Cmd/Win
+        0x84 => Some("rctrl".into()),
+        0x85 => Some("rshift".into()),
+        0x86 => Some("ralt".into()),
+        0x87 => Some("rgui".into()),
+        // Arduino special keys
+        0xB0 => Some("enter".into()),
+        0xB1 => Some("esc".into()),
+        0xB2 => Some("backspace".into()),
+        0xB3 => Some("tab".into()),
+        0xD1 => Some("insert".into()),
+        0xD2 => Some("home".into()),
+        0xD3 => Some("pageup".into()),
+        0xD4 => Some("delete".into()),
+        0xD5 => Some("end".into()),
+        0xD6 => Some("pagedown".into()),
+        0xD7 => Some("right".into()),
+        0xD8 => Some("left".into()),
+        0xD9 => Some("down".into()),
+        0xDA => Some("up".into()),
+        0xC2 => Some("f1".into()),
+        0xC3 => Some("f2".into()),
+        0xC4 => Some("f3".into()),
+        0xC5 => Some("f4".into()),
+        0xC6 => Some("f5".into()),
+        0xC7 => Some("f6".into()),
+        0xC8 => Some("f7".into()),
+        0xC9 => Some("f8".into()),
+        0xCA => Some("f9".into()),
+        0xCB => Some("f10".into()),
+        0xCC => Some("f11".into()),
+        0xCD => Some("f12".into()),
+        _ => None,
+    }
+}
+
+/// Parse a KB1: export string and extract sidetone-relevant fields.
+fn parse_kb1(line: &str) -> Option<DeviceConfig> {
+    let line = line.trim();
+    if !line.starts_with("KB1:") { return None; }
+    let rest = &line[4..];
+    let last_colon = rest.rfind(':')?;
+    let enc = &rest[..last_colon];
+    let crc_str = &rest[last_colon + 1..];
+    if crc_str.len() != 4 { return None; }
+
+    let payload = b64_decode(enc)?;
+    // 2 version header bytes + 26 struct bytes = 28
+    if payload.len() != 28 { return None; }
+
+    let expected_crc = u16::from_str_radix(crc_str, 16).ok()?;
+    if crc16_ccitt(&payload) != expected_crc { return None; }
+
+    let cfg = &payload[2..]; // skip 2-byte version header
+
+    let emulation_mode = cfg[9];
+    let left_key_code = cfg[10];
+    let right_key_code = cfg[11];
+    let frequency = u16::from_le_bytes([cfg[14], cfg[15]]) as f32;
+    let volume = cfg[16] as f32 / 100.0;
+
+    // Map key codes to trigger names
+    let dit_name = if emulation_mode == 1 {
+        // Mouse mode
+        "mouse1".to_string()
+    } else {
+        keycode_to_trigger_name(left_key_code).unwrap_or_else(|| "z".into())
+    };
+    let dah_name = if emulation_mode == 1 {
+        "mouse2".to_string()
+    } else {
+        keycode_to_trigger_name(right_key_code).unwrap_or_else(|| "x".into())
+    };
+
+    Some(DeviceConfig { frequency, volume, dit: dit_name, dah: dah_name })
+}
+
+/// Try to find and read config from a connected CWBridge device.
+fn read_device_config() -> Option<DeviceConfig> {
+    let ports = serialport::available_ports().ok()?;
+    let cwbridge_port = ports.iter().find(|p| {
+        if let serialport::SerialPortType::UsbPort(usb) = &p.port_type {
+            usb.vid == CWBRIDGE_VID && usb.pid != CWBRIDGE_BOOTLOADER_PID
+        } else {
+            false
+        }
+    })?;
+
+    eprintln!("[device] Found CWBridge on {}", cwbridge_port.port_name);
+
+    let mut port = serialport::new(&cwbridge_port.port_name, 115200)
+        .timeout(Duration::from_millis(2000))
+        .open()
+        .map_err(|e| eprintln!("[device] Could not open port: {}", e))
+        .ok()?;
+
+    // Small delay for device to be ready after port open
+    thread::sleep(Duration::from_millis(500));
+
+    port.write_all(b"getconfig\n")
+        .map_err(|e| eprintln!("[device] Write error: {}", e))
+        .ok()?;
+    port.flush().ok();
+
+    let reader = BufReader::new(port);
+    for line in reader.lines().take(20) {
+        let line = match line {
+            Ok(l) => l,
+            Err(_) => break,
+        };
+        if line.starts_with("KB1:") {
+            if let Some(cfg) = parse_kb1(&line) {
+                eprintln!("[device] Config: {} Hz, {}%, dit='{}', dah='{}'",
+                    cfg.frequency as u32, (cfg.volume * 100.0) as u32, cfg.dit, cfg.dah);
+                return Some(cfg);
+            }
+        }
+    }
+    eprintln!("[device] No valid config received");
+    None
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
 
@@ -171,6 +368,8 @@ fn main() {
     let mut vol   = 0.5_f32;
     let mut dit_s = "z".to_string();
     let mut dah_s = "x".to_string();
+    let mut no_device = false;
+    let mut ignore_config = false;
 
     let mut i = 1;
     while i < args.len() {
@@ -179,22 +378,52 @@ fn main() {
             "--vol"  => { i += 1; if let Some(v) = args.get(i).and_then(|s| s.parse::<f32>().ok()) { vol = v / 100.0; } }
             "--dit"  => { i += 1; if let Some(s) = args.get(i) { dit_s = s.clone(); } }
             "--dah"  => { i += 1; if let Some(s) = args.get(i) { dah_s = s.clone(); } }
+            "--no-device"     => { no_device = true; }
+            "--ignore-config" => { ignore_config = true; }
             "--help" | "-h" => {
                 println!("sidetone — CWBridge audio sidetone\n");
-                println!("  --freq HZ   tone frequency in Hz (default 700)");
-                println!("  --vol PCT   volume 0-100 (default 50)");
-                println!("  --dit KEY   dit key (default z)");
-                println!("  --dah KEY   dah key (default x)");
+                println!("  --freq HZ        tone frequency in Hz (default 700)");
+                println!("  --vol PCT        volume 0-100 (default 50)");
+                println!("  --dit KEY        dit key (default z)");
+                println!("  --dah KEY        dah key (default x)");
+                println!("  --no-device      don't look for a CWBridge device");
+                println!("  --ignore-config  connect to device but ignore its settings");
+                println!();
                 println!("  Keys: a-z, 0-9, f1-f12, space, enter, tab, backspace, esc,");
                 println!("        delete, insert, home, end, pageup, pagedown, capslock,");
                 println!("        up, down, left, right,  ` - = [ ] \\ ; ' , . /");
                 println!("        kp0-kp9, kpenter, kp+ kp- kp* kp/ kpdel");
                 println!("  Mouse: mouse1/lmb/left  mouse2/rmb/right  mouse3/mmb/middle");
+                println!();
+                println!("  Without --no-device, sidetone tries to read frequency, volume,");
+                println!("  and key bindings from a connected CWBridge. CLI flags override.");
                 std::process::exit(0);
             }
             _ => {}
         }
         i += 1;
+    }
+
+    // Track which settings were explicitly set via CLI
+    let cli_freq = args.windows(2).any(|w| w[0] == "--freq");
+    let cli_vol  = args.windows(2).any(|w| w[0] == "--vol");
+    let cli_dit  = args.windows(2).any(|w| w[0] == "--dit");
+    let cli_dah  = args.windows(2).any(|w| w[0] == "--dah");
+
+    // Try to read config from device (unless --no-device or --ignore-config)
+    if !no_device && !ignore_config {
+        if let Some(dev) = read_device_config() {
+            if !cli_freq { freq = dev.frequency; }
+            if !cli_vol  { vol  = dev.volume; }
+            if !cli_dit  { dit_s = dev.dit; }
+            if !cli_dah  { dah_s = dev.dah; }
+        } else if !no_device {
+            eprintln!("[device] No CWBridge found — using defaults / CLI settings");
+        }
+    } else if ignore_config {
+        eprintln!("[config] Ignoring device config — using defaults / CLI settings");
+    } else {
+        eprintln!("[config] Device lookup disabled — using defaults / CLI settings");
     }
 
     let dit = trigger_from_str(&dit_s);
