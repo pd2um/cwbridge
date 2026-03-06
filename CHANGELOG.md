@@ -11,12 +11,22 @@ Components are versioned independently:
 
 | Web | Firmware | Sidetone | Config struct | Notes |
 |-----|----------|----------|---------------|-------|
+| 1.6.0 | ≥ 1.3.0 | ≥ 1.3.0 | v26-byte | Responsive layout for mobile/tablet |
 | 1.5.0 | ≥ 1.3.0 | ≥ 1.3.0 | v26-byte | PWA support, downloadable release |
 | 1.4.0 | ≥ 1.3.0 | ≥ 1.3.0 | v26-byte | Presets feature (web-only change) |
 | 1.3.0 | 1.3.0 | 1.3.0 | v26-byte | CWBridge rename — all components in sync |
 | 1.2.0 | 1.2.0 | 1.2.0 | v26-byte | Initial KeyBridge release |
 
 ---
+
+## [web 1.6.0] — 2026-03-06
+
+### Added
+
+- Responsive layout for mobile and tablet (Android + USB OTG)
+- Touch-friendly buttons, tabs, and form controls (≥36px targets)
+- Stacking form fields on narrow screens
+- Header wraps into two rows on small viewports
 
 ## [web 1.5.0] — 2026-03-06
 
