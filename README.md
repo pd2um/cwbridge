@@ -212,6 +212,25 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for diagrams and detail.
 The module then receives `handleEvent()` calls for every paddle event and
 `update()` on every loop iteration.
 
+## Versioning
+
+The three components are versioned independently:
+
+| Component | Version location | Current |
+|---|---|---|
+| Firmware | `include/Version.h` | 1.3.0 |
+| Web configurator | `web/index.html` (`_webVersion`) | 1.4.0 |
+| Sidetone app | `sidetone/Cargo.toml` | 1.3.0 |
+
+Git tags use a component prefix: `fw/1.3.0`, `web/1.4.0`, `sidetone/1.3.0`.
+
+The web-configurator and firmware share the same config struct (26-byte binary
+format). When the struct changes, both must be updated. The sidetone app is fully
+independent — it only listens for USB HID events.
+
+See the compatibility matrix in [CHANGELOG.md](CHANGELOG.md) for which versions
+work together.
+
 ## Project Status
 
 | Component                      | Status   | Notes |
@@ -236,16 +255,18 @@ The module then receives `handleEvent()` calls for every paddle event and
 ```text
 cwbridge/
 ├── include/          header files
+│   └── Version.h     firmware version (CWBRIDGE_VERSION)
 ├── src/              firmware source
 │   └── main.cpp      main loop and serial command handler
 ├── web/
-│   └── index.html    browser-based configurator
-├── sidetone/         low-latency audio sidetone (Rust)
+│   └── index.html    browser-based configurator (own version: _webVersion)
+├── sidetone/         low-latency audio sidetone (Rust, own version in Cargo.toml)
 ├── tools/
 │   ├── bootloader.py emergency bootloader trigger (1200-baud touch)
 │   └── embed_firmware.py
 ├── ARCHITECTURE.md
 ├── CONFIGURATION.md
+├── CHANGELOG.md      changelog + compatibility matrix
 └── platformio.ini
 ```
 
