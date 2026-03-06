@@ -11,11 +11,20 @@ Components are versioned independently:
 
 | Web | Firmware | Sidetone | Config struct | Notes |
 |-----|----------|----------|---------------|-------|
+| 1.5.0 | ≥ 1.3.0 | ≥ 1.3.0 | v26-byte | PWA support, downloadable release |
 | 1.4.0 | ≥ 1.3.0 | ≥ 1.3.0 | v26-byte | Presets feature (web-only change) |
 | 1.3.0 | 1.3.0 | 1.3.0 | v26-byte | CWBridge rename — all components in sync |
 | 1.2.0 | 1.2.0 | 1.2.0 | v26-byte | Initial KeyBridge release |
 
 ---
+
+## [web 1.5.0] — 2026-03-06
+
+### Added
+
+- PWA support — installable as app from Chrome/Edge (standalone window, app icon)
+- Downloadable as standalone HTML file in Forgejo releases
+- CI: release job now creates Forgejo releases for web/* tags
 
 ## [web 1.4.0] — 2026-03-06
 
