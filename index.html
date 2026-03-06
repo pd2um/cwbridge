@@ -189,6 +189,45 @@
         .preset-card .preset-desc{font-size:.71em;color:var(--text-dim);line-height:1.35}
         .preset-card .preset-keys{font-size:.73em;color:var(--accent);font-family:monospace;
             margin-top:4px}
+
+        /* ── Responsive: mobile / tablet ────────────────────────── */
+        @media(max-width:600px){
+            .header{flex-wrap:wrap;padding:8px 12px;gap:6px}
+            .logo{font-size:1em}
+            .conn-label{display:none}
+            .fw-version{font-size:.65em}
+            .hdr-actions{width:100%;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin-left:0}
+            .hdr-sep{display:none}
+            .btn{padding:8px 12px;font-size:.82em;min-height:36px}
+            .btn-sm{padding:7px 10px;font-size:.76em;min-height:36px}
+            .btn-ac{padding:7px 10px;min-height:36px}
+            .tabs{padding:0 8px;gap:0;-webkit-overflow-scrolling:touch}
+            .tab{padding:10px 12px;font-size:.8em;min-height:40px}
+            .content{padding:10px}
+            .tab-panel{max-width:100%}
+            .section-body{padding:10px}
+            .field{flex-direction:column;align-items:stretch;gap:4px}
+            .field-lbl{min-width:0;font-size:.82em}
+            select{width:100%}
+            input.key-input{width:100%}
+            input.name-input{width:100%}
+            .range-row{flex-wrap:wrap}
+            .range-row input[type=range]{width:100%;min-width:0}
+            input[type=range]::-webkit-slider-thumb{width:22px;height:22px}
+            .stat-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+            .preset-grid{grid-template-columns:1fr}
+            .test-paddles{gap:10px}
+            .test-paddle{padding:14px 8px}
+            .no-device-banner{flex-wrap:wrap;padding:8px 12px;font-size:.8em}
+            .console-log{font-size:.72em}
+            .row-btns{flex-wrap:wrap}
+        }
+        @media(max-width:360px){
+            .header{padding:6px 8px}
+            .hdr-actions .btn-sm:not(#connBtn):not(#applyBtn){display:none}
+            .content{padding:6px}
+            .stat-grid{grid-template-columns:1fr}
+        }
     </style>
 </head>
 <body>
@@ -563,7 +602,7 @@ var _fwB64 = "VUYyCldRXZ4AIAAAACAAAAABAAAAAAAA0gAAAIgr7WgAgAAglWsAAH9rAAB/awAAAA
 var _fwEmbeddedVer = "1.3.0";
 // <FW_B64_END>
 
-var _webVersion = "1.5.0";
+var _webVersion = "1.6.0";
 (function() { var el = document.getElementById('webVerLabel'); if (el) el.textContent = 'web v' + _webVersion; })();
 // ============================================================================
 // CWBridgeConfig binary layout — must match include/Config.h on SAMD21
