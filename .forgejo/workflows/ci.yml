@@ -22,8 +22,13 @@ jobs:
       - name: Check changed paths
         id: diff
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            # On tags, let the tag prefix decide — mark both as changed
+          if [[ "$GITHUB_REF" == refs/tags/fw/* ]] || [[ "$GITHUB_REF" == refs/tags/web/* ]]; then
+            echo "firmware=true"  >> $GITHUB_OUTPUT
+            echo "sidetone=false" >> $GITHUB_OUTPUT
+          elif [[ "$GITHUB_REF" == refs/tags/sidetone/* ]]; then
+            echo "firmware=false" >> $GITHUB_OUTPUT
+            echo "sidetone=true"  >> $GITHUB_OUTPUT
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
             echo "firmware=true"  >> $GITHUB_OUTPUT
             echo "sidetone=true"  >> $GITHUB_OUTPUT
           else
