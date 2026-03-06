@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [ main, develop ]
-    tags: [ 'v*.*.*' ]
+    tags: [ 'fw/*', 'web/*', 'sidetone/*' ]
   pull_request:
     branches: [ main ]
 
@@ -143,64 +143,94 @@ jobs:
             sidetone/target/${{ matrix.target }}/release/sidetone.exe
           if-no-files-found: warn
 
-  # ── Release (on version tag) ─────────────────────────────────────────────
+  # ── Release (on fw/* or sidetone/* tag) ───────────────────────────────────
   release:
     name: Release
     runs-on: codeberg-small
     needs: [ firmware, sidetone ]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/fw/') || startsWith(github.ref, 'refs/tags/sidetone/')
 
     steps:
       - uses: actions/checkout@v3
 
+      - name: Determine release type and version
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PREFIX="${TAG%%/*}"
+          VERSION="${TAG#*/}"
+          echo "prefix=$PREFIX"   >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          if [ "$PREFIX" = "fw" ]; then
+            echo "title=Firmware $VERSION" >> $GITHUB_OUTPUT
+          else
+            echo "title=Sidetone $VERSION" >> $GITHUB_OUTPUT
+          fi
+
       - name: Download firmware
+        if: steps.meta.outputs.prefix == 'fw'
         uses: actions/download-artifact@v3
         with:
           name: firmware
           path: dist/firmware
 
       - name: Download sidetone (Linux)
+        if: steps.meta.outputs.prefix == 'sidetone'
         uses: actions/download-artifact@v3
         with:
           name: sidetone-linux-x64
           path: dist/sidetone-linux-x64
 
       - name: Download sidetone (Windows)
+        if: steps.meta.outputs.prefix == 'sidetone'
         uses: actions/download-artifact@v3
         with:
           name: sidetone-windows-x64
           path: dist/sidetone-windows-x64
 
       - name: Download sidetone (ARM)
+        if: steps.meta.outputs.prefix == 'sidetone'
         uses: actions/download-artifact@v3
         with:
           name: sidetone-linux-armhf
           path: dist/sidetone-linux-armhf
 
-      - name: Prepare release assets
+      - name: Prepare firmware assets
+        if: steps.meta.outputs.prefix == 'fw'
         run: |
-          find dist/firmware -name 'firmware.bin' -exec cp {} dist/cwbridge-firmware-${{ github.ref_name }}.bin \;
-          cp dist/sidetone-linux-x64/sidetone        dist/sidetone-linux-${{ github.ref_name }}        2>/dev/null || true
-          cp dist/sidetone-linux-armhf/sidetone       dist/sidetone-armhf-${{ github.ref_name }}        2>/dev/null || true
-          cp dist/sidetone-windows-x64/sidetone.exe  dist/sidetone-windows-${{ github.ref_name }}.exe  2>/dev/null || true
+          VER="${{ steps.meta.outputs.version }}"
+          find dist/firmware -name 'firmware.bin' -exec cp {} "dist/cwbridge-firmware-${VER}.bin" \;
+
+      - name: Prepare sidetone assets
+        if: steps.meta.outputs.prefix == 'sidetone'
+        run: |
+          VER="${{ steps.meta.outputs.version }}"
+          cp dist/sidetone-linux-x64/sidetone       "dist/sidetone-linux-${VER}"       2>/dev/null || true
+          cp dist/sidetone-linux-armhf/sidetone      "dist/sidetone-armhf-${VER}"       2>/dev/null || true
+          cp dist/sidetone-windows-x64/sidetone.exe  "dist/sidetone-windows-${VER}.exe" 2>/dev/null || true
 
       - name: Create Forgejo release and upload assets
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
+          TITLE: ${{ steps.meta.outputs.title }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          PREFIX: ${{ steps.meta.outputs.prefix }}
           REPO: pd2um/cwbridge
         run: |
           RELEASE_ID=$(curl -s -X POST \
             -H "Authorization: token $TOKEN" \
             -H "Content-Type: application/json" \
             "https://codeberg.org/api/v1/repos/$REPO/releases" \
-            -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"body\":\"Release $TAG\"}" \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"$TITLE\",\"body\":\"Release $TITLE\"}" \
             | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
 
-          for FILE in dist/cwbridge-firmware-$TAG.bin \
-                      dist/sidetone-linux-$TAG \
-                      dist/sidetone-armhf-$TAG \
-                      dist/sidetone-windows-$TAG.exe; do
+          if [ "$PREFIX" = "fw" ]; then
+            FILES="dist/cwbridge-firmware-${VERSION}.bin"
+          else
+            FILES="dist/sidetone-linux-${VERSION} dist/sidetone-armhf-${VERSION} dist/sidetone-windows-${VERSION}.exe"
+          fi
+          for FILE in $FILES; do
             [ -f "$FILE" ] || continue
             NAME=$(basename "$FILE")
             curl -s -X POST \
@@ -210,12 +240,12 @@ jobs:
               --data-binary @"$FILE"
           done
 
-  # ── Codeberg Pages (on version tag) ─────────────────────────────────
+  # ── Codeberg Pages (on fw/* or web/* tag) ────────────────────────────────
   pages:
     name: Deploy Pages
     runs-on: codeberg-small
-    needs: [ release ]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ firmware ]
+    if: startsWith(github.ref, 'refs/tags/fw/') || startsWith(github.ref, 'refs/tags/web/')
 
     steps:
       - uses: actions/checkout@v3
