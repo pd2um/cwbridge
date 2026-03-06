@@ -14,7 +14,9 @@
 
 use std::env;
 use std::f32::consts::TAU;
+use std::fs;
 use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
@@ -316,7 +318,68 @@ fn parse_kb1(line: &str) -> Option<DeviceConfig> {
     Some(DeviceConfig { frequency, volume, dit: dit_name, dah: dah_name })
 }
 
+// ── config cache ─────────────────────────────────────────────────────────────
+
+fn cache_path() -> Option<PathBuf> {
+    dirs_hint().map(|d| d.join("sidetone.json"))
+}
+
+fn dirs_hint() -> Option<PathBuf> {
+    // XDG on Linux, ~/Library/Application Support on macOS, etc.
+    env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .map(|p| p.join("cwbridge"))
+}
+
+fn save_cache(cfg: &DeviceConfig) {
+    if let Some(path) = cache_path() {
+        let _ = fs::create_dir_all(path.parent().unwrap());
+        let json = format!(
+            "{{\"freq\":{},\"vol\":{},\"dit\":\"{}\",\"dah\":\"{}\"}}",
+            cfg.frequency as u32,
+            (cfg.volume * 100.0) as u32,
+            cfg.dit,
+            cfg.dah
+        );
+        if fs::write(&path, &json).is_ok() {
+            eprintln!("[cache] Saved to {}", path.display());
+        }
+    }
+}
+
+fn load_cache() -> Option<DeviceConfig> {
+    let path = cache_path()?;
+    let data = fs::read_to_string(&path).ok()?;
+    // Minimal JSON parse — we wrote it ourselves so the format is known
+    let freq = extract_json_num(&data, "freq")?;
+    let vol  = extract_json_num(&data, "vol")?;
+    let dit  = extract_json_str(&data, "dit")?;
+    let dah  = extract_json_str(&data, "dah")?;
+    eprintln!("[cache] Loaded from {}", path.display());
+    Some(DeviceConfig { frequency: freq as f32, volume: vol as f32 / 100.0, dit, dah })
+}
+
+fn extract_json_num(json: &str, key: &str) -> Option<u32> {
+    let pat = format!("\"{}\":", key);
+    let start = json.find(&pat)? + pat.len();
+    let rest = &json[start..];
+    let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+    rest[..end].parse().ok()
+}
+
+fn extract_json_str(json: &str, key: &str) -> Option<String> {
+    let pat = format!("\"{}\":\"", key);
+    let start = json.find(&pat)? + pat.len();
+    let rest = &json[start..];
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
+}
+
+// ── device read ──────────────────────────────────────────────────────────────
+
 /// Try to find and read config from a connected CWBridge device.
+/// On success the config is cached; on port-busy the cache is used as fallback.
 fn read_device_config() -> Option<DeviceConfig> {
     let ports = serialport::available_ports().ok()?;
     let cwbridge_port = ports.iter().find(|p| {
@@ -329,11 +392,17 @@ fn read_device_config() -> Option<DeviceConfig> {
 
     eprintln!("[device] Found CWBridge on {}", cwbridge_port.port_name);
 
-    let mut port = serialport::new(&cwbridge_port.port_name, 115200)
+    let mut port = match serialport::new(&cwbridge_port.port_name, 115200)
         .timeout(Duration::from_millis(2000))
         .open()
-        .map_err(|e| eprintln!("[device] Could not open port: {}", e))
-        .ok()?;
+    {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("[device] Port busy ({})", e);
+            eprintln!("[device] Trying cached config…");
+            return load_cache();
+        }
+    };
 
     // Small delay for device to be ready after port open
     thread::sleep(Duration::from_millis(500));
@@ -353,6 +422,7 @@ fn read_device_config() -> Option<DeviceConfig> {
             if let Some(cfg) = parse_kb1(&line) {
                 eprintln!("[device] Config: {} Hz, {}%, dit='{}', dah='{}'",
                     cfg.frequency as u32, (cfg.volume * 100.0) as u32, cfg.dit, cfg.dah);
+                save_cache(&cfg);
                 return Some(cfg);
             }
         }
@@ -370,6 +440,7 @@ fn main() {
     let mut dah_s = "x".to_string();
     let mut no_device = false;
     let mut ignore_config = false;
+    let mut kb1_string: Option<String> = None;
 
     let mut i = 1;
     while i < args.len() {
@@ -378,6 +449,7 @@ fn main() {
             "--vol"  => { i += 1; if let Some(v) = args.get(i).and_then(|s| s.parse::<f32>().ok()) { vol = v / 100.0; } }
             "--dit"  => { i += 1; if let Some(s) = args.get(i) { dit_s = s.clone(); } }
             "--dah"  => { i += 1; if let Some(s) = args.get(i) { dah_s = s.clone(); } }
+            "--config" => { i += 1; if let Some(s) = args.get(i) { kb1_string = Some(s.clone()); } }
             "--no-device"     => { no_device = true; }
             "--ignore-config" => { ignore_config = true; }
             "--help" | "-h" => {
@@ -386,6 +458,7 @@ fn main() {
                 println!("  --vol PCT        volume 0-100 (default 50)");
                 println!("  --dit KEY        dit key (default z)");
                 println!("  --dah KEY        dah key (default x)");
+                println!("  --config KB1:... use config string from web configurator export");
                 println!("  --no-device      don't look for a CWBridge device");
                 println!("  --ignore-config  connect to device but ignore its settings");
                 println!();
@@ -395,8 +468,9 @@ fn main() {
                 println!("        kp0-kp9, kpenter, kp+ kp- kp* kp/ kpdel");
                 println!("  Mouse: mouse1/lmb/left  mouse2/rmb/right  mouse3/mmb/middle");
                 println!();
-                println!("  Without --no-device, sidetone tries to read frequency, volume,");
-                println!("  and key bindings from a connected CWBridge. CLI flags override.");
+                println!("  Device config is read automatically via USB and cached in");
+                println!("  ~/.config/cwbridge/sidetone.json. If the port is busy (e.g.");
+                println!("  browser connected), the cached config is used. CLI flags override.");
                 std::process::exit(0);
             }
             _ => {}
@@ -410,20 +484,37 @@ fn main() {
     let cli_dit  = args.windows(2).any(|w| w[0] == "--dit");
     let cli_dah  = args.windows(2).any(|w| w[0] == "--dah");
 
-    // Try to read config from device (unless --no-device or --ignore-config)
-    if !no_device && !ignore_config {
-        if let Some(dev) = read_device_config() {
-            if !cli_freq { freq = dev.frequency; }
-            if !cli_vol  { vol  = dev.volume; }
-            if !cli_dit  { dit_s = dev.dit; }
-            if !cli_dah  { dah_s = dev.dah; }
-        } else if !no_device {
+    // Resolve device config: --config string > device read (with cache fallback) > defaults
+    let dev_cfg = if let Some(ref kb1) = kb1_string {
+        match parse_kb1(kb1) {
+            Some(cfg) => {
+                eprintln!("[config] Parsed KB1 string: {} Hz, {}%, dit='{}', dah='{}'",
+                    cfg.frequency as u32, (cfg.volume * 100.0) as u32, cfg.dit, cfg.dah);
+                save_cache(&cfg);
+                Some(cfg)
+            }
+            None => { eprintln!("[config] Invalid KB1 string"); None }
+        }
+    } else if !no_device && !ignore_config {
+        let result = read_device_config();
+        if result.is_none() {
             eprintln!("[device] No CWBridge found — using defaults / CLI settings");
         }
-    } else if ignore_config {
-        eprintln!("[config] Ignoring device config — using defaults / CLI settings");
+        result
     } else {
-        eprintln!("[config] Device lookup disabled — using defaults / CLI settings");
+        if ignore_config {
+            eprintln!("[config] Ignoring device config — using defaults / CLI settings");
+        } else {
+            eprintln!("[config] Device lookup disabled — using defaults / CLI settings");
+        }
+        None
+    };
+
+    if let Some(dev) = dev_cfg {
+        if !cli_freq { freq = dev.frequency; }
+        if !cli_vol  { vol  = dev.volume; }
+        if !cli_dit  { dit_s = dev.dit; }
+        if !cli_dah  { dah_s = dev.dah; }
     }
 
     let dit = trigger_from_str(&dit_s);
