@@ -68,8 +68,8 @@ jobs:
       - name: Install gitleaks
         run: |
           mkdir -p .tools
-          curl -fsSL https://github.com/gitleaks/gitleaks/releases/latest/download/gitleaks_9.0.0_linux_x64.tar.gz -o gitleaks.tar.gz
-          tar -xzf gitleaks.tar.gz -C .tools gitleaks
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz -o gitleaks.tar.gz
+          tar -xzf gitleaks.tar.gz -C .tools
           chmod +x .tools/gitleaks
           ./.tools/gitleaks version
 
