@@ -56,4 +56,4 @@ jobs:
           ./.tools/gitleaks version
 
       - name: Run gitleaks
-        run: ./.tools/gitleaks detect --source . --verbose --no-git --gitleaksignore .gitleaksignore
+        run: ./.tools/gitleaks detect --source . --verbose --no-git -i .gitleaksignore
