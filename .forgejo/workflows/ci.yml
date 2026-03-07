@@ -192,9 +192,9 @@ jobs:
             sidetone/target/${{ matrix.target }}/release/sidetone.exe
           if-no-files-found: warn
 
-  # ── Rolling latest assets (on fw/*, web/*, or sidetone/* tag) ───────────
+  # ── Releases (on fw/*, web/*, or sidetone/* tag) ─────────────────────────
   release:
-    name: Update latest downloads
+    name: Publish component + latest
     runs-on: codeberg-small
     needs: [ firmware, sidetone ]
     if: |
@@ -222,6 +222,7 @@ jobs:
             PREFIX="${TAG%%/*}"
             VERSION="${TAG#*/}"
           fi
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
           echo "prefix=$PREFIX"   >> $GITHUB_OUTPUT
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           if [ "$PREFIX" = "fw" ]; then
@@ -284,10 +285,66 @@ jobs:
           cp dist/sidetone-linux-armhf/sidetone      "dist/sidetone-armhf-${VER}"       2>/dev/null || true
           cp dist/sidetone-windows-x64/sidetone.exe  "dist/sidetone-windows-${VER}.exe" 2>/dev/null || true
 
+      - name: Create/update component release
+        if: steps.meta.outputs.prefix != 'all'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          TITLE: ${{ steps.meta.outputs.title }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          PREFIX: ${{ steps.meta.outputs.prefix }}
+          REPO: pd2um/cwbridge
+          API: https://codeberg.org/api/v1
+        run: |
+          REL=$(curl -sf -H "Authorization: token $TOKEN" \
+            "$API/repos/$REPO/releases/tags/$TAG" 2>/dev/null || echo "")
+          if [ -n "$REL" ]; then
+            RELEASE_ID=$(echo "$REL" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
+          else
+            RELEASE_ID=$(curl -sf -X POST \
+              -H "Authorization: token $TOKEN" \
+              -H "Content-Type: application/json" \
+              "$API/repos/$REPO/releases" \
+              -d "{\"tag_name\":\"$TAG\",\"name\":\"$TITLE\",\"body\":\"Release $TITLE\"}" \
+              | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
+          fi
+
+          if [ "$PREFIX" = "fw" ]; then
+            FILES="dist/cwbridge-firmware-${VERSION}.bin dist/cwbridge-configurator-${VERSION}.html"
+          elif [ "$PREFIX" = "web" ]; then
+            FILES="dist/cwbridge-configurator-${VERSION}.html"
+          else
+            FILES="dist/sidetone-linux-${VERSION} dist/sidetone-armhf-${VERSION} dist/sidetone-windows-${VERSION}.exe"
+          fi
+
+          EXISTING=$(curl -sf -H "Authorization: token $TOKEN" \
+            "$API/repos/$REPO/releases/$RELEASE_ID/assets")
+          for FILE in $FILES; do
+            [ -f "$FILE" ] || continue
+            NAME=$(basename "$FILE")
+            echo "$EXISTING" | python3 -c "
+import sys, json
+name = '$NAME'
+for a in json.load(sys.stdin):
+    if a.get('name') == name:
+        print(a['id'])
+" | while read AID; do
+              [ -n "$AID" ] || continue
+              curl -sf -X DELETE -H "Authorization: token $TOKEN" \
+                "$API/repos/$REPO/releases/$RELEASE_ID/assets/$AID" > /dev/null
+            done
+
+            curl -sf -X POST \
+              -H "Authorization: token $TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              "$API/repos/$REPO/releases/$RELEASE_ID/assets?name=$NAME" \
+              --data-binary @"$FILE" > /dev/null
+          done
+
       - name: Update "Latest" rolling release
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ steps.meta.outputs.tag }}
           PREFIX: ${{ steps.meta.outputs.prefix }}
           VERSION: ${{ steps.meta.outputs.version }}
           REPO: pd2um/cwbridge
@@ -301,47 +358,60 @@ jobs:
             all)      PATTERN="cwbridge-firmware-|cwbridge-configurator-|sidetone-" ;;
           esac
 
-          # Find or create the "latest" release
+          # Preserve assets from other components before recreating latest release
+          mkdir -p dist/latest-keep
           REL=$(curl -sf -H "Authorization: token $TOKEN" \
             "$API/repos/$REPO/releases/tags/latest" 2>/dev/null || echo "")
           if [ -n "$REL" ]; then
             LATEST_ID=$(echo "$REL" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
-            # Delete old assets matching this component's pattern
             curl -sf -H "Authorization: token $TOKEN" \
               "$API/repos/$REPO/releases/$LATEST_ID/assets" \
             | python3 -c "
-          import sys, json
-          for a in json.load(sys.stdin):
-              name = a['name']
-              for p in '$PATTERN'.split('|'):
-                  if p and name.startswith(p):
-                      print(a['id'])
-          " | while read AID; do
-              curl -sf -X DELETE -H "Authorization: token $TOKEN" \
-                "$API/repos/$REPO/releases/$LATEST_ID/assets/$AID"
+import sys, json
+patterns = [p for p in '$PATTERN'.split('|') if p]
+for a in json.load(sys.stdin):
+    name = a.get('name', '')
+    if not any(name.startswith(p) for p in patterns):
+        url = a.get('browser_download_url')
+        if url:
+            print(name + '\t' + url)
+" | while IFS=$'\t' read NAME URL; do
+              [ -n "$NAME" ] || continue
+              curl -sfL "$URL" -o "dist/latest-keep/$NAME"
             done
-          else
-            # Create a lightweight "latest" tag on current commit
-            curl -sf -X POST -H "Authorization: token $TOKEN" \
-              -H "Content-Type: application/json" \
-              "$API/repos/$REPO/tags" \
-              -d "{\"tag_name\":\"latest\",\"target\":\"$GITHUB_SHA\"}" || true
-            LATEST_ID=$(curl -sf -X POST \
-              -H "Authorization: token $TOKEN" \
-              -H "Content-Type: application/json" \
-              "$API/repos/$REPO/releases" \
-              -d "{\"tag_name\":\"latest\",\"name\":\"Latest Downloads\",\"body\":\"Always contains the latest version of each component.\n\nUpdated by $TAG.\",\"prerelease\":false}" \
-              | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
+
+            curl -sf -X DELETE -H "Authorization: token $TOKEN" \
+              "$API/repos/$REPO/releases/$LATEST_ID" > /dev/null
+
+            curl -sf -X DELETE -H "Authorization: token $TOKEN" \
+              "$API/repos/$REPO/tags/latest" > /dev/null || true
           fi
 
-          # Update the release body with current component versions
-          BODY="Always contains the latest version of each component.\n\nLast updated: $TAG"
-          curl -sf -X PATCH -H "Authorization: token $TOKEN" \
+          # Recreate latest release so it appears at the top
+          curl -sf -X POST -H "Authorization: token $TOKEN" \
             -H "Content-Type: application/json" \
-            "$API/repos/$REPO/releases/$LATEST_ID" \
-            -d "{\"body\":\"$BODY\",\"target_commitish\":\"$GITHUB_SHA\"}" > /dev/null
+            "$API/repos/$REPO/tags" \
+            -d "{\"tag_name\":\"latest\",\"target\":\"$GITHUB_SHA\"}" || true
 
-          # Upload new assets from the same dist/ directory
+          LATEST_ID=$(curl -sf -X POST \
+            -H "Authorization: token $TOKEN" \
+            -H "Content-Type: application/json" \
+            "$API/repos/$REPO/releases" \
+            -d "{\"tag_name\":\"latest\",\"name\":\"Latest Downloads\",\"body\":\"Always contains the latest version of each component.\\n\\nUpdated by $TAG.\",\"prerelease\":false}" \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
+
+          # Upload preserved assets first
+          for FILE in dist/latest-keep/*; do
+            [ -f "$FILE" ] || continue
+            NAME=$(basename "$FILE")
+            curl -sf -X POST \
+              -H "Authorization: token $TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              "$API/repos/$REPO/releases/$LATEST_ID/assets?name=$NAME" \
+              --data-binary @"$FILE" > /dev/null
+          done
+
+          # Upload new assets for current component
           if [ "$PREFIX" = "fw" ]; then
             FILES="dist/cwbridge-firmware-${VERSION}.bin dist/cwbridge-configurator-${VERSION}.html"
           elif [ "$PREFIX" = "web" ]; then
@@ -358,7 +428,7 @@ jobs:
               -H "Authorization: token $TOKEN" \
               -H "Content-Type: application/octet-stream" \
               "$API/repos/$REPO/releases/$LATEST_ID/assets?name=$NAME" \
-              --data-binary @"$FILE"
+              --data-binary @"$FILE" > /dev/null
           done
 
   # ── Codeberg Pages (on fw/* or web/* tag) ────────────────────────────────

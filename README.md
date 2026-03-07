@@ -181,7 +181,7 @@ Useful options:
 
 See `sidetone/README.md` for platform-specific build notes.
 
-Pre-built binaries for **Linux x86_64**, **Linux armhf**, and **Windows x64** are published on the **Latest Downloads** release (`latest`). For macOS, build from source with `cargo build --release` in `sidetone/`.
+Pre-built binaries for **Linux x86_64**, **Linux armhf**, and **Windows x64** are attached to each versioned sidetone release, and mirrored in **Latest Downloads** (`latest`). For macOS, build from source with `cargo build --release` in `sidetone/`.
 
 ## Web Configurator
 
