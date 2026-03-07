@@ -6,6 +6,7 @@ on:
     tags: [ 'fw/*', 'web/*', 'sidetone/*' ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   # ── Detect what changed (for branch pushes / PRs) ──────────────────────
@@ -52,6 +53,7 @@ jobs:
     needs: [ changes ]
     if: |
       needs.changes.outputs.firmware == 'true'
+      || github.event_name == 'workflow_dispatch'
       || startsWith(github.ref, 'refs/tags/fw/')
       || startsWith(github.ref, 'refs/tags/web/')
 
@@ -85,6 +87,7 @@ jobs:
     needs: [ changes ]
     if: |
       needs.changes.outputs.sidetone == 'true'
+      || github.event_name == 'workflow_dispatch'
       || startsWith(github.ref, 'refs/tags/sidetone/')
 
     strategy:
@@ -197,7 +200,12 @@ jobs:
     if: |
       always()
       && !contains(needs.*.result, 'failure')
-      && (startsWith(github.ref, 'refs/tags/fw/') || startsWith(github.ref, 'refs/tags/web/') || startsWith(github.ref, 'refs/tags/sidetone/'))
+      && (
+        github.event_name == 'workflow_dispatch'
+        || startsWith(github.ref, 'refs/tags/fw/')
+        || startsWith(github.ref, 'refs/tags/web/')
+        || startsWith(github.ref, 'refs/tags/sidetone/')
+      )
 
     steps:
       - uses: actions/checkout@v3
@@ -205,55 +213,63 @@ jobs:
       - name: Determine release type and version
         id: meta
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          PREFIX="${TAG%%/*}"
-          VERSION="${TAG#*/}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="manual/latest-bootstrap"
+            PREFIX="all"
+            VERSION="latest"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            PREFIX="${TAG%%/*}"
+            VERSION="${TAG#*/}"
+          fi
           echo "prefix=$PREFIX"   >> $GITHUB_OUTPUT
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           if [ "$PREFIX" = "fw" ]; then
             echo "title=Firmware $VERSION" >> $GITHUB_OUTPUT
           elif [ "$PREFIX" = "web" ]; then
             echo "title=Web Configurator $VERSION" >> $GITHUB_OUTPUT
+          elif [ "$PREFIX" = "all" ]; then
+            echo "title=Latest Downloads Bootstrap" >> $GITHUB_OUTPUT
           else
             echo "title=Sidetone $VERSION" >> $GITHUB_OUTPUT
           fi
 
       - name: Download firmware
-        if: steps.meta.outputs.prefix == 'fw' || steps.meta.outputs.prefix == 'web'
+        if: steps.meta.outputs.prefix == 'fw' || steps.meta.outputs.prefix == 'web' || steps.meta.outputs.prefix == 'all'
         uses: actions/download-artifact@v3
         with:
           name: firmware
           path: dist/firmware
 
       - name: Download sidetone (Linux)
-        if: steps.meta.outputs.prefix == 'sidetone'
+        if: steps.meta.outputs.prefix == 'sidetone' || steps.meta.outputs.prefix == 'all'
         uses: actions/download-artifact@v3
         with:
           name: sidetone-linux-x64
           path: dist/sidetone-linux-x64
 
       - name: Download sidetone (Windows)
-        if: steps.meta.outputs.prefix == 'sidetone'
+        if: steps.meta.outputs.prefix == 'sidetone' || steps.meta.outputs.prefix == 'all'
         uses: actions/download-artifact@v3
         with:
           name: sidetone-windows-x64
           path: dist/sidetone-windows-x64
 
       - name: Download sidetone (ARM)
-        if: steps.meta.outputs.prefix == 'sidetone'
+        if: steps.meta.outputs.prefix == 'sidetone' || steps.meta.outputs.prefix == 'all'
         uses: actions/download-artifact@v3
         with:
           name: sidetone-linux-armhf
           path: dist/sidetone-linux-armhf
 
       - name: Prepare firmware assets
-        if: steps.meta.outputs.prefix == 'fw'
+        if: steps.meta.outputs.prefix == 'fw' || steps.meta.outputs.prefix == 'all'
         run: |
           VER="${{ steps.meta.outputs.version }}"
           find dist/firmware -name 'firmware.bin' -exec cp {} "dist/cwbridge-firmware-${VER}.bin" \;
 
       - name: Prepare web configurator asset
-        if: steps.meta.outputs.prefix == 'web' || steps.meta.outputs.prefix == 'fw'
+        if: steps.meta.outputs.prefix == 'web' || steps.meta.outputs.prefix == 'fw' || steps.meta.outputs.prefix == 'all'
         run: |
           VER="${{ steps.meta.outputs.version }}"
           BIN=$(find dist/firmware -name 'firmware.bin' | head -1)
@@ -261,7 +277,7 @@ jobs:
           cp web/index.html "dist/cwbridge-configurator-${VER}.html"
 
       - name: Prepare sidetone assets
-        if: steps.meta.outputs.prefix == 'sidetone'
+        if: steps.meta.outputs.prefix == 'sidetone' || steps.meta.outputs.prefix == 'all'
         run: |
           VER="${{ steps.meta.outputs.version }}"
           cp dist/sidetone-linux-x64/sidetone       "dist/sidetone-linux-${VER}"       2>/dev/null || true
@@ -282,6 +298,7 @@ jobs:
             fw)       PATTERN="cwbridge-firmware-|cwbridge-configurator-" ;;
             web)      PATTERN="cwbridge-configurator-" ;;
             sidetone) PATTERN="sidetone-" ;;
+            all)      PATTERN="cwbridge-firmware-|cwbridge-configurator-|sidetone-" ;;
           esac
 
           # Find or create the "latest" release
@@ -329,6 +346,8 @@ jobs:
             FILES="dist/cwbridge-firmware-${VERSION}.bin dist/cwbridge-configurator-${VERSION}.html"
           elif [ "$PREFIX" = "web" ]; then
             FILES="dist/cwbridge-configurator-${VERSION}.html"
+          elif [ "$PREFIX" = "all" ]; then
+            FILES="dist/cwbridge-firmware-${VERSION}.bin dist/cwbridge-configurator-${VERSION}.html dist/sidetone-linux-${VERSION} dist/sidetone-armhf-${VERSION} dist/sidetone-windows-${VERSION}.exe"
           else
             FILES="dist/sidetone-linux-${VERSION} dist/sidetone-armhf-${VERSION} dist/sidetone-windows-${VERSION}.exe"
           fi
