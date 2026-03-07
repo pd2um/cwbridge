@@ -241,10 +241,10 @@ The three components are versioned independently:
 | Component | Version location | Current |
 |---|---|---|
 | Firmware | `include/Version.h` | 1.3.0 |
-| Web configurator | `web/index.html` (`_webVersion`) | 1.4.0 |
+| Web configurator | `web/index.html` (`_webVersion`) | 1.4.1 |
 | Sidetone app | `sidetone/Cargo.toml` | 1.4.0 |
 
-Git tags use a component prefix: `fw/1.3.0`, `web/1.4.0`, `sidetone/1.4.0`.
+Git tags use a component prefix: `fw/1.3.0`, `web/1.4.1`, `sidetone/1.4.0`.
 
 The web-configurator and firmware share the same config struct (26-byte binary
 format). When the struct changes, both must be updated. The sidetone app is fully

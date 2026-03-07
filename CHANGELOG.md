@@ -11,11 +11,20 @@ Components are versioned independently:
 
 | Web | Firmware | Sidetone | Config struct | Notes |
 |-----|----------|----------|---------------|-------|
+| 1.4.1 | ≥ 1.3.0 | ≥ 1.4.0 | v26-byte | Header/version label fixes and UI polish |
 | 1.4.0 | ≥ 1.3.0 | ≥ 1.4.0 | v26-byte | Presets, PWA, responsive, CI overhaul; sidetone auto-config |
 | 1.3.0 | 1.3.0 | 1.3.0 | v26-byte | CWBridge rename — all components in sync |
 | 1.2.0 | 1.2.0 | 1.2.0 | v26-byte | Initial KeyBridge release |
 
 ---
+
+## [web 1.4.1] — 2026-03-07
+
+### Changed
+
+- Apply & Save is now disabled when no settings are changed
+- Renamed the Transfer tab to Tools
+- Fixed header label: embedded firmware version now shows as `fw v...` (not `web v...`)
 
 ## [sidetone 1.4.0] — 2026-03-07
 
