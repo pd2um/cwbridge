@@ -189,9 +189,9 @@ jobs:
             sidetone/target/${{ matrix.target }}/release/sidetone.exe
           if-no-files-found: warn
 
-  # ── Release (on fw/*, web/*, or sidetone/* tag) ──────────────────────────
+  # ── Rolling latest assets (on fw/*, web/*, or sidetone/* tag) ───────────
   release:
-    name: Release
+    name: Update latest downloads
     runs-on: codeberg-small
     needs: [ firmware, sidetone ]
     if: |
@@ -267,39 +267,6 @@ jobs:
           cp dist/sidetone-linux-x64/sidetone       "dist/sidetone-linux-${VER}"       2>/dev/null || true
           cp dist/sidetone-linux-armhf/sidetone      "dist/sidetone-armhf-${VER}"       2>/dev/null || true
           cp dist/sidetone-windows-x64/sidetone.exe  "dist/sidetone-windows-${VER}.exe" 2>/dev/null || true
-
-      - name: Create Forgejo release and upload assets
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-          TITLE: ${{ steps.meta.outputs.title }}
-          VERSION: ${{ steps.meta.outputs.version }}
-          PREFIX: ${{ steps.meta.outputs.prefix }}
-          REPO: pd2um/cwbridge
-        run: |
-          RELEASE_ID=$(curl -s -X POST \
-            -H "Authorization: token $TOKEN" \
-            -H "Content-Type: application/json" \
-            "https://codeberg.org/api/v1/repos/$REPO/releases" \
-            -d "{\"tag_name\":\"$TAG\",\"name\":\"$TITLE\",\"body\":\"Release $TITLE\"}" \
-            | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
-
-          if [ "$PREFIX" = "fw" ]; then
-            FILES="dist/cwbridge-firmware-${VERSION}.bin dist/cwbridge-configurator-${VERSION}.html"
-          elif [ "$PREFIX" = "web" ]; then
-            FILES="dist/cwbridge-configurator-${VERSION}.html"
-          else
-            FILES="dist/sidetone-linux-${VERSION} dist/sidetone-armhf-${VERSION} dist/sidetone-windows-${VERSION}.exe"
-          fi
-          for FILE in $FILES; do
-            [ -f "$FILE" ] || continue
-            NAME=$(basename "$FILE")
-            curl -s -X POST \
-              -H "Authorization: token $TOKEN" \
-              -H "Content-Type: application/octet-stream" \
-              "https://codeberg.org/api/v1/repos/$REPO/releases/$RELEASE_ID/assets?name=$NAME" \
-              --data-binary @"$FILE"
-          done
 
       - name: Update "Latest" rolling release
         env:
