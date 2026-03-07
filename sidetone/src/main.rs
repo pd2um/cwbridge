@@ -320,20 +320,23 @@ fn parse_kb1(line: &str) -> Option<DeviceConfig> {
 
 // ── config cache ─────────────────────────────────────────────────────────────
 
-fn cache_path() -> Option<PathBuf> {
-    dirs_hint().map(|d| d.join("sidetone.json"))
-}
-
-fn dirs_hint() -> Option<PathBuf> {
-    // XDG on Linux, ~/Library/Application Support on macOS, etc.
+fn cache_dir() -> Option<PathBuf> {
     env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
         .map(|p| p.join("cwbridge"))
 }
 
-fn save_cache(cfg: &DeviceConfig) {
-    if let Some(path) = cache_path() {
+fn cache_path(device_id: &str) -> Option<PathBuf> {
+    // Sanitize device_id for use as filename
+    let safe: String = device_id.chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    cache_dir().map(|d| d.join(format!("sidetone-{}.json", safe)))
+}
+
+fn save_cache(device_id: &str, cfg: &DeviceConfig) {
+    if let Some(path) = cache_path(device_id) {
         let _ = fs::create_dir_all(path.parent().unwrap());
         let json = format!(
             "{{\"freq\":{},\"vol\":{},\"dit\":\"{}\",\"dah\":\"{}\"}}",
@@ -348,8 +351,8 @@ fn save_cache(cfg: &DeviceConfig) {
     }
 }
 
-fn load_cache() -> Option<DeviceConfig> {
-    let path = cache_path()?;
+fn load_cache(device_id: &str) -> Option<DeviceConfig> {
+    let path = cache_path(device_id)?;
     let data = fs::read_to_string(&path).ok()?;
     // Minimal JSON parse — we wrote it ourselves so the format is known
     let freq = extract_json_num(&data, "freq")?;
@@ -390,7 +393,15 @@ fn read_device_config() -> Option<DeviceConfig> {
         }
     })?;
 
-    eprintln!("[device] Found CWBridge on {}", cwbridge_port.port_name);
+    // Use serial number as device ID, fall back to PID
+    let device_id = if let serialport::SerialPortType::UsbPort(usb) = &cwbridge_port.port_type {
+        usb.serial_number.clone()
+            .unwrap_or_else(|| format!("pid-{:04x}", usb.pid))
+    } else {
+        "unknown".to_string()
+    };
+
+    eprintln!("[device] Found CWBridge on {} ({})", cwbridge_port.port_name, device_id);
 
     let mut port = match serialport::new(&cwbridge_port.port_name, 115200)
         .timeout(Duration::from_millis(2000))
@@ -400,7 +411,7 @@ fn read_device_config() -> Option<DeviceConfig> {
         Err(e) => {
             eprintln!("[device] Port busy ({})", e);
             eprintln!("[device] Trying cached config…");
-            return load_cache();
+            return load_cache(&device_id);
         }
     };
 
@@ -422,7 +433,7 @@ fn read_device_config() -> Option<DeviceConfig> {
             if let Some(cfg) = parse_kb1(&line) {
                 eprintln!("[device] Config: {} Hz, {}%, dit='{}', dah='{}'",
                     cfg.frequency as u32, (cfg.volume * 100.0) as u32, cfg.dit, cfg.dah);
-                save_cache(&cfg);
+                save_cache(&device_id, &cfg);
                 return Some(cfg);
             }
         }
@@ -490,7 +501,7 @@ fn main() {
             Some(cfg) => {
                 eprintln!("[config] Parsed KB1 string: {} Hz, {}%, dit='{}', dah='{}'",
                     cfg.frequency as u32, (cfg.volume * 100.0) as u32, cfg.dit, cfg.dah);
-                save_cache(&cfg);
+                save_cache("cli", &cfg);
                 Some(cfg)
             }
             None => { eprintln!("[config] Invalid KB1 string"); None }
