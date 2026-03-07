@@ -93,7 +93,7 @@ jobs:
         include:
           - name: linux-x64
             target: x86_64-unknown-linux-gnu
-            apt: libasound2-dev libxtst-dev libx11-dev
+            apt: libasound2-dev libxtst-dev libx11-dev libudev-dev
             use_cross: false
           - name: windows-x64
             target: x86_64-pc-windows-gnu
@@ -102,7 +102,7 @@ jobs:
           - name: linux-armhf
             target: armv7-unknown-linux-gnueabihf
             extra_arch: armhf
-            apt: gcc-arm-linux-gnueabihf libasound2-dev:armhf libxtst-dev:armhf libx11-dev:armhf
+            apt: gcc-arm-linux-gnueabihf libasound2-dev:armhf libxtst-dev:armhf libx11-dev:armhf libudev-dev:armhf
             cargo_linker: arm-linux-gnueabihf-gcc
             pkg_config_libdir: /usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
             use_cross: false
