@@ -269,7 +269,7 @@
     <div class="tab" data-tab="audio" onclick="switchTab('audio')">Audio</div>
     <div class="tab" data-tab="led" onclick="switchTab('led')">LED</div>
     <div class="tab" data-tab="profiles" onclick="switchTab('profiles')">Profiles</div>
-    <div class="tab" data-tab="transfer" onclick="switchTab('transfer')">Transfer</div>
+    <div class="tab" data-tab="transfer" onclick="switchTab('transfer')">Tools</div>
     <div class="tab" data-tab="test" onclick="switchTab('test')" title="Browser-based test only — sidetone may stutter">Test</div>
 </div>
 
@@ -602,7 +602,7 @@ var _fwB64 = "VUYyCldRXZ4AIAAAACAAAAABAAAAAAAA0gAAAIgr7WgAgAAglWsAAH9rAAB/awAAAA
 var _fwEmbeddedVer = "1.3.0";
 // <FW_B64_END>
 
-var _webVersion = "1.4.0";
+var _webVersion = "1.4.1";
 (function() { var el = document.getElementById('webVerLabel'); if (el) el.textContent = 'web v' + _webVersion; })();
 // ============================================================================
 // CWBridgeConfig binary layout — must match include/Config.h on SAMD21
@@ -877,7 +877,7 @@ function setConnState(on) {
     ge('connLabel').textContent = on ? 'Connected' : 'Not connected';
     ge('connBtn').textContent   = on ? 'Disconnect' : 'Connect';
     ge('connBtn').onclick       = on ? disconnectSerial : connectSerial;
-    ge('applyBtn').disabled     = !on;
+    ge('applyBtn').disabled     = !on || !ge('dirtyBadge').classList.contains('show');
     ge('reloadBtn').disabled    = !on;
     ge('resetBtn').disabled     = !on;
     ge('bootloaderBtn').disabled = !on;
@@ -1222,8 +1222,8 @@ function renderCards(c) {
         ]);
 }
 
-function dirty()      { ge('dirtyBadge').classList.add('show'); }
-function clearDirty() { ge('dirtyBadge').classList.remove('show'); }
+function dirty()      { ge('dirtyBadge').classList.add('show'); ge('applyBtn').disabled = !connected; }
+function clearDirty() { ge('dirtyBadge').classList.remove('show'); ge('applyBtn').disabled = true; }
 
 // ---- Application Presets -------------------------------------------------
 
@@ -1990,7 +1990,7 @@ window.addEventListener('load', function () {
         _fwEmbeddedVer = binVer;
     }
     var lbl = ge('embeddedVerLabel');
-    if (lbl && embVer) lbl.textContent = '/ web v' + embVer;
+    if (lbl && embVer) lbl.textContent = '/ fw v' + embVer;
     if (!_fwReady()) {
         note.textContent = 'No firmware embedded — build first.';
         note.style.color = 'var(--text-dim)';
