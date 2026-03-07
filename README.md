@@ -7,6 +7,7 @@ compatible with any CW training or logging application without special drivers.
 ![Status](https://img.shields.io/badge/status-stable-brightgreen)
 ![Platform](https://img.shields.io/badge/platform-SAMD21-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
+![Security](https://img.shields.io/badge/security-scanned-blue)
 
 ## Quick Start
 
