@@ -1,0 +1,2 @@
+# Ignore downloaded tools directory (contains false positives from docs/examples)
+.tools/
