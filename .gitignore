@@ -28,6 +28,7 @@ __pycache__/
 
 # Local scratch / utilities (not in repo)
 local/
+.tools/
 
 # Rust build output
 sidetone/target/
