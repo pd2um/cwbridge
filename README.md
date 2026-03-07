@@ -13,7 +13,7 @@ compatible with any CW training or logging application without special drivers.
 No installation needed — everything runs from the browser.
 
 1. Open **[pd2um.codeberg.page/cwbridge](https://pd2um.codeberg.page/cwbridge/)** in Chrome or Edge.
-2. **First use:** go to the **Transfer** tab and click **Flash firmware** to install the firmware on a blank XIAO.
+2. **First use:** go to the **Tools** tab and click **Flash firmware** to install the firmware on a blank XIAO.
    Double-press the reset button if prompted, then select the *Arduino* disk.
 3. Connect CWBridge via USB, click **Connect Device**, and select the serial port.
 4. Adjust settings and click **Apply & Save**.
@@ -26,13 +26,14 @@ That's it — no drivers, no build tools, no software to install.
 - **Iambic keyer** — Iambic A/B, Ultimatic, Bug mode; squeeze memory; configurable WPM
 - **LED feedback** — blinks with each element, idle breathing pattern
 - **Flash storage** — configuration survives power cycles (`save` / `erase` commands)
-- **Web configurator** — browser-based UI via Web Serial (Chrome/Edge, no install needed)
+- **Web configurator** — browser-based UI via Web Serial (Chrome/Edge, no install needed), with presets, PWA install support, and responsive layout
 - **Debouncing** — stable-window debounce, configurable 1–50 ms
 - **Paddle reversal** — swap left/right in firmware without rewiring
+- **Sidetone companion** — low-latency desktop audio sidetone, auto-reading CWBridge config
 
 ### On the roadmap
 
-- PWM sidetone on-device (not yet implemented; the `sidetone/` companion app covers this in the meantime)
+- PWM sidetone on-device (not yet implemented)
 - Memory keyer (store and replay messages)
 - Morse decoder
 
@@ -150,18 +151,36 @@ const CWBridgeConfig DEFAULT_CONFIG = {
 
 ## Sidetone
 
-The `sidetone/` directory contains a small Rust program that listens for the USB keyboard events and plays a tone through the host computer's audio output with low latency.
+The `sidetone/` directory contains a Rust companion app that listens for CWBridge USB HID key events and plays a low-latency audio tone on the host computer.
+
+Key features:
+
+- Auto-configuration from connected CWBridge (`getconfig` over serial)
+- Per-device cache by USB serial number (used when serial port is busy, for example while browser is connected)
+- Manual overrides via CLI flags
+- Optional `KB1:` import (`--config`) for fully offline/standalone use
 
 ```bash
 cd sidetone
 cargo build --release
-./target/release/sidetone --freq 700 --vol 50 --dit [ --dah ]
+./target/release/sidetone
 ```
 
-See [sidetone/README.md](sidetone/README.md) for build instructions per platform.
-Pre-built binaries for **Linux x86_64**, **Linux armhf** and **Windows x64** are attached to each release. For other platforms (e.g. macOS) build with `cargo build --release` in the `sidetone/` directory.
+Useful options:
 
-On-device sidetone generation is on the roadmap.
+```text
+--freq HZ        tone frequency in Hz
+--vol PCT        volume 0-100
+--dit KEY        dit key override
+--dah KEY        dah key override
+--config KB1:... parse CWBridge export string directly
+--no-device      start without attempting serial device lookup
+--ignore-config  ignore device config and use defaults/CLI only
+```
+
+See `sidetone/README.md` for platform-specific build notes.
+
+Pre-built binaries for **Linux x86_64**, **Linux armhf**, and **Windows x64** are attached to sidetone releases. For macOS, build from source with `cargo build --release` in `sidetone/`.
 
 ## Web Configurator
 
@@ -173,8 +192,11 @@ Capabilities:
 
 - All runtime parameters (mode, keys, WPM, debounce, pins, LED)
 - Named profile management — save, load, delete
+- Application presets for common CW apps
 - Export / import config strings (`KB1:…`) for backup and sharing
 - Raw serial console
+- PWA support (installable app)
+- Responsive layout for mobile/tablet
 
 Requires the Web Serial API: Chrome 89+ or Edge 89+. Not supported in Firefox or Safari.
 
@@ -184,7 +206,7 @@ The configurator can flash new firmware without PlatformIO or any other tools.
 When the embedded web version is newer than the device firmware, an update notice
 appears automatically.
 
-1. Click **Flash firmware** on the Transfer tab.
+1. Click **Flash firmware** on the Tools tab.
    If the device is connected, it enters bootloader mode automatically.
    Otherwise, double-press the XIAO reset button until the *Arduino* disk appears.
 2. A folder picker opens — select the **Arduino** boot disk and click Open.
@@ -220,9 +242,9 @@ The three components are versioned independently:
 |---|---|---|
 | Firmware | `include/Version.h` | 1.3.0 |
 | Web configurator | `web/index.html` (`_webVersion`) | 1.4.0 |
-| Sidetone app | `sidetone/Cargo.toml` | 1.3.0 |
+| Sidetone app | `sidetone/Cargo.toml` | 1.4.0 |
 
-Git tags use a component prefix: `fw/1.3.0`, `web/1.4.0`, `sidetone/1.3.0`.
+Git tags use a component prefix: `fw/1.3.0`, `web/1.4.0`, `sidetone/1.4.0`.
 
 The web-configurator and firmware share the same config struct (26-byte binary
 format). When the struct changes, both must be updated. The sidetone app is fully

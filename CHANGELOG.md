@@ -11,11 +11,25 @@ Components are versioned independently:
 
 | Web | Firmware | Sidetone | Config struct | Notes |
 |-----|----------|----------|---------------|-------|
-| 1.4.0 | ≥ 1.3.0 | ≥ 1.3.0 | v26-byte | Presets, PWA, responsive, CI overhaul |
+| 1.4.0 | ≥ 1.3.0 | ≥ 1.4.0 | v26-byte | Presets, PWA, responsive, CI overhaul; sidetone auto-config |
 | 1.3.0 | 1.3.0 | 1.3.0 | v26-byte | CWBridge rename — all components in sync |
 | 1.2.0 | 1.2.0 | 1.2.0 | v26-byte | Initial KeyBridge release |
 
 ---
+
+## [sidetone 1.4.0] — 2026-03-07
+
+### Added
+
+- Read CWBridge config automatically over serial (`getconfig` / `KB1:`)
+- New `--config KB1:...` option to import config directly from export string
+- Per-device config cache using USB serial number
+
+### Changed
+
+- If serial port is busy (for example browser connected), sidetone now falls back to cached config
+- CLI overrides remain available (`--freq`, `--vol`, `--dit`, `--dah`)
+- Added `--no-device` and `--ignore-config` startup modes
 
 ## [web 1.4.0] — 2026-03-06
 
