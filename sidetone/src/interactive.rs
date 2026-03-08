@@ -1032,12 +1032,39 @@ fn export_kb1(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) {
     };
 
     if let Some(kb1) = encode_kb1(&dev_cfg) {
+        // Write to file for easy copy (raw mode prevents text selection)
+        let export_path = dirs_export_path();
+        if let Some(parent) = export_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        match std::fs::write(&export_path, &kb1) {
+            Ok(()) => {
+                state.status_line = format!("KB1 exported → {}", export_path.display());
+            }
+            Err(_) => {
+                state.status_line = "KB1 exported (file write failed)".to_string();
+            }
+        }
         state.exported_kb1 = kb1;
         state.exported_kb1_time = Some(Instant::now());
-        state.status_line = "KB1 exported (clears after 5s)".to_string();
     } else {
         state.status_line = "Export failed (unsupported mapping)".to_string();
     }
+}
+
+fn dirs_export_path() -> std::path::PathBuf {
+    let mut p = dirs_config_dir();
+    p.push("last-export.kb1");
+    p
+}
+
+fn dirs_config_dir() -> std::path::PathBuf {
+    if let Some(home) = std::env::var_os("HOME") {
+        let mut p = std::path::PathBuf::from(home);
+        p.push(".config/cwbridge");
+        return p;
+    }
+    std::path::PathBuf::from(".")
 }
 
 fn import_kb1(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState, kb1_string: &str) {
