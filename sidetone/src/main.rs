@@ -54,7 +54,7 @@ fn main() {
             "--vol" => {
                 i += 1;
                 if let Some(v) = args.get(i).and_then(|s| s.parse::<f32>().ok()) {
-                    vol = v / 100.0;
+                    vol = v.clamp(0.0, 100.0) / 100.0;
                 }
             }
             "--dit" => {
