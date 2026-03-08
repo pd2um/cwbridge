@@ -38,8 +38,15 @@ Options:
   --no-device      do not attempt serial device lookup
   --ignore-config  ignore device config and use defaults/CLI only
 
-Without flags, sidetone tries to read config from connected CWBridge first.
+Without flags, sidetone starts an interactive TUI for real-time control.
+With any option flag, it runs in headless mode with those parameters.
+
+When the TUI is active, the device tries to read config from connected CWBridge first.
 ```
+
+**Interactive TUI:** Full-screen interface with real-time frequency/volume adjustment,
+profile management, and key remapping. Audio latency remains under 10ms as the tone
+generator runs in a dedicated thread with lock-free atomic controls.
 
 **macOS:** grant Terminal Accessibility access the first time:
 System Settings → Privacy & Security → Accessibility.
@@ -51,3 +58,6 @@ System Settings → Privacy & Security → Accessibility.
   to cached per-device config in `~/.config/cwbridge/sidetone-<serial>.json`.
 - `--dit` and `--dah` override the device-configured keys (`set leftkey` / `set rightkey`).
 - Keys are observed passively; they still reach whatever application is in focus.
+- **TUI key conflicts:** If you map DIT/DAH to keys used by the TUI (Q, H, TAB, arrows, J/K, 
+  1/2, S/L/D/R/E, Enter, Esc), a warning indicator (⚠) appears. The TUI will intercept those
+  keys—use different mappings or run in headless mode if conflicts occur.
