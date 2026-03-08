@@ -333,9 +333,10 @@ fn main() {
         println!("Accessibility required for key/mouse capture");
 
         // Audio on a background thread; rdev::listen blocks the main thread
-        thread::spawn(move || run_audio(shared_config));
+        let audio_config = shared_config.clone();
+        thread::spawn(move || run_audio(audio_config));
 
-        run_key_listener(None);
+        run_key_listener(Some(shared_config));
     }
 }
 
