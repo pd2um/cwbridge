@@ -115,7 +115,11 @@ fn main() {
                 print_help();
                 std::process::exit(0);
             }
-            _ => {}
+            _ => {
+                if args[i].starts_with('-') {
+                    eprintln!("warning: unknown option '{}' (ignored)", args[i]);
+                }
+            }
         }
         i += 1;
     }
