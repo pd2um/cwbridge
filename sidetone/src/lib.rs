@@ -29,10 +29,22 @@ pub mod profile;
 pub use config::{DeviceConfig, SharedConfig};
 pub use input::Trigger;
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU32};
 
 /// Global atomic for dit paddle state (lock-free access from input thread)
 pub static DIT_ON: AtomicBool = AtomicBool::new(false);
 
 /// Global atomic for dah paddle state (lock-free access from input thread)
 pub static DAH_ON: AtomicBool = AtomicBool::new(false);
+
+/// Atomic frequency in Hz (f32 bits stored as u32) — lock-free audio access
+pub static AUDIO_FREQ: AtomicU32 = AtomicU32::new(0);
+
+/// Atomic volume 0.0–1.0 (f32 bits stored as u32) — lock-free audio access
+pub static AUDIO_VOL: AtomicU32 = AtomicU32::new(0);
+
+/// Update the audio atomics from a SharedConfig (call after any config change)
+pub fn sync_audio_params(cfg: &SharedConfig) {
+    AUDIO_FREQ.store(cfg.frequency.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    AUDIO_VOL.store(cfg.volume.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}

@@ -12,41 +12,37 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, StreamConfig};
 use std::f32::consts::TAU;
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex};
 use std::thread;
 
-use crate::config::SharedConfig;
-use crate::{DAH_ON, DIT_ON};
+use crate::{AUDIO_FREQ, AUDIO_VOL, DAH_ON, DIT_ON};
 
 /// Create an audio callback closure
 ///
-/// Returns a closure with captured state for phase tracking and envelope.
-/// The config is checked once per buffer (not per sample) to minimize overhead.
+/// Fully lock-free: reads frequency/volume from AtomicU32 globals,
+/// gate state from AtomicBool globals. No mutex in the audio path.
 fn make_callback(
-    config: Arc<Mutex<SharedConfig>>,
     sample_rate: f32,
     channels: usize,
 ) -> impl FnMut(&mut [f32], &cpal::OutputCallbackInfo) + Send + 'static {
     let mut phase: f32 = 0.0;
     let mut gain: f32 = 0.0;
     
-    // Attack/release rates: 3ms attack, 10ms release
-    // Short enough to not blur dits, long enough to avoid audible clicks
     let attack = 1.0_f32 / (0.003 * sample_rate);
     let release = 1.0_f32 / (0.010 * sample_rate);
 
-    let mut current_freq = 0.0;
-    let mut current_vol = 0.0;
-    let mut phase_inc = 0.0;
+    let mut current_freq = 0.0_f32;
+    let mut current_vol = 0.0_f32;
+    let mut phase_inc = 0.0_f32;
 
     move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
-        // Check config at start of buffer (minimal overhead)
-        if let Ok(cfg) = config.lock() {
-            if cfg.frequency != current_freq || cfg.volume != current_vol {
-                current_freq = cfg.frequency;
-                current_vol = cfg.volume;
-                phase_inc = current_freq / sample_rate * TAU;
-            }
+        // Read freq/vol from atomics — completely lock-free
+        let freq = f32::from_bits(AUDIO_FREQ.load(Ordering::Relaxed));
+        let vol = f32::from_bits(AUDIO_VOL.load(Ordering::Relaxed));
+
+        if freq != current_freq || vol != current_vol {
+            current_freq = freq;
+            current_vol = vol;
+            phase_inc = current_freq / sample_rate * TAU;
         }
 
         let on = DIT_ON.load(Ordering::Relaxed) || DAH_ON.load(Ordering::Relaxed);
@@ -80,7 +76,7 @@ fn make_callback(
 /// # Panics
 ///
 /// Panics if no audio output device is available or if the stream cannot be created.
-pub fn run_audio(config: Arc<Mutex<SharedConfig>>) {
+pub fn run_audio() {
     let host = cpal::default_host();
     let device = host
         .default_output_device()
@@ -108,12 +104,12 @@ pub fn run_audio(config: Arc<Mutex<SharedConfig>>) {
     let stream = device
         .build_output_stream(
             &fixed,
-            make_callback(config.clone(), sr_f32, channels),
+            make_callback(sr_f32, channels),
             err_fn,
             None,
         )
         .or_else(|_| {
-            device.build_output_stream(&dflt, make_callback(config, sr_f32, channels), err_fn, None)
+            device.build_output_stream(&dflt, make_callback(sr_f32, channels), err_fn, None)
         })
         .expect("could not create audio stream");
 

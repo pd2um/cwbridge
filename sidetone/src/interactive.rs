@@ -184,8 +184,12 @@ impl Drop for TerminalGuard {
 
 /// Run the interactive TUI mode.
 pub fn run_interactive(config: Arc<Mutex<SharedConfig>>) {
-    let audio_config = config.clone();
-    thread::spawn(move || run_audio(audio_config));
+    // Sync audio atomics from initial config
+    if let Ok(cfg) = config.lock() {
+        crate::sync_audio_params(&cfg);
+    }
+
+    thread::spawn(|| run_audio());
 
     let listener_config = config.clone();
     thread::spawn(move || run_key_listener(Some(listener_config)));
@@ -988,6 +992,7 @@ fn adjust_frequency(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState, delt
     if let Ok(mut cfg) = config.lock() {
         let new = (cfg.frequency + delta).clamp(300.0, 1200.0);
         cfg.frequency = new;
+        crate::sync_audio_params(&cfg);
         state.status_line = format!("Frequency: {} Hz", new as u32);
     }
 }
@@ -997,6 +1002,7 @@ fn adjust_volume(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState, delta_p
         let current = cfg.volume * 100.0;
         let new = (current + delta_percent).clamp(0.0, 100.0);
         cfg.volume = new / 100.0;
+        crate::sync_audio_params(&cfg);
         state.status_line = format!("Volume: {}%", new as u32);
     }
 }
@@ -1044,6 +1050,7 @@ fn import_kb1(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState, kb1_string
                 cfg.dah_name = dev_cfg.dah.clone();
                 cfg.dit_trigger = trigger_from_str(&dev_cfg.dit);
                 cfg.dah_trigger = trigger_from_str(&dev_cfg.dah);
+                crate::sync_audio_params(&cfg);
                 state.status_line = format!("Imported: {}Hz, {}%, DIT={}, DAH={}",
                     dev_cfg.frequency, dev_cfg.volume, dev_cfg.dit, dev_cfg.dah);
             } else {
@@ -1157,6 +1164,7 @@ fn apply_loaded_kb1(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState, name
         cfg.dah_trigger = trigger_from_str(&dev_cfg.dah);
         cfg.dit_name = dev_cfg.dit;
         cfg.dah_name = dev_cfg.dah;
+        crate::sync_audio_params(&cfg);
     }
 
     state.status_line = format!("Loaded '{}'", name);

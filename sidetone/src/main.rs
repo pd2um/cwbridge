@@ -332,9 +332,11 @@ fn main() {
         println!("Daemon mode — Ctrl+C to quit");
         println!("Accessibility required for key/mouse capture");
 
+        // Sync audio atomics before starting audio thread
+        sidetone::sync_audio_params(&shared_config.lock().unwrap());
+
         // Audio on a background thread; rdev::listen blocks the main thread
-        let audio_config = shared_config.clone();
-        thread::spawn(move || run_audio(audio_config));
+        thread::spawn(|| run_audio());
 
         run_key_listener(Some(shared_config));
     }
