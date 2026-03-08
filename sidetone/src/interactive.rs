@@ -990,7 +990,7 @@ fn handle_prompt_key(key: KeyEvent, config: &Arc<Mutex<SharedConfig>>, state: &m
 
 fn adjust_frequency(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState, delta: f32) {
     if let Ok(mut cfg) = config.lock() {
-        let new = (cfg.frequency + delta).clamp(300.0, 3000.0);
+        let new = (cfg.frequency + delta).clamp(300.0, 1200.0);
         cfg.frequency = new;
         state.status_line = format!("Frequency: {} Hz", new as u32);
     }

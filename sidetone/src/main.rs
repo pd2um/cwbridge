@@ -47,8 +47,8 @@ fn main() {
         match args[i].as_str() {
             "--freq" => {
                 i += 1;
-                if let Some(v) = args.get(i).and_then(|s| s.parse().ok()) {
-                    freq = v;
+                if let Some(v) = args.get(i).and_then(|s| s.parse::<f32>().ok()) {
+                    freq = v.clamp(300.0, 1200.0);
                 }
             }
             "--vol" => {
