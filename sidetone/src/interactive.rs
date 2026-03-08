@@ -330,7 +330,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
         SetForegroundColor(Color::DarkGrey),
         Print("├"),
         Print("─".repeat(left_col.saturating_sub(1) as usize)),
-        Print("┬"),
+        Print("┼"),
         Print("─".repeat(box_width.saturating_sub(left_col + 2) as usize)),
         Print("┤"),
         SetForegroundColor(Color::White)
@@ -665,7 +665,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  R / I / E / H"),
+            Print("  R / I / E / H "),
             SetForegroundColor(Color::DarkGrey),
             Print("refresh/import/export KB1/help"),
             SetForegroundColor(Color::White)
