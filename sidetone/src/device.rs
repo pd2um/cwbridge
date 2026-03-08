@@ -53,8 +53,8 @@ pub fn save_cache(device_id: &str, cfg: &DeviceConfig) {
             "{{\"freq\":{},\"vol\":{},\"dit\":\"{}\",\"dah\":\"{}\"}}",
             cfg.frequency as u32,
             (cfg.volume * 100.0) as u32,
-            cfg.dit,
-            cfg.dah
+            cfg.dit.replace('\\', "\\\\").replace('"', "\\\""),
+            cfg.dah.replace('\\', "\\\\").replace('"', "\\\"")
         );
         if fs::write(&path, &json).is_ok() {
             eprintln!("[cache] Saved to {}", path.display());
