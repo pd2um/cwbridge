@@ -27,7 +27,6 @@ enum InputMode {
     None,
     Save,
     Load,
-    Delete,
     Import,
 }
 
@@ -114,7 +113,6 @@ impl UiState {
             InputMode::None => "",
             InputMode::Save => "Save profile",
             InputMode::Load => "Load profile",
-            InputMode::Delete => "Delete profile",
             InputMode::Import => "Import KB1",
         }
     }
@@ -630,9 +628,9 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  ENTER        "),
+            Print("  ENTER / D    "),
             SetForegroundColor(Color::DarkGrey),
-            Print("remap key (DIT/DAH) / load profile"),
+            Print("remap key / load profile / (D)elete"),
             SetForegroundColor(Color::White)
         )?;
         queue!(
@@ -652,9 +650,9 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  S / L / D    "),
+            Print("  S / L        "),
             SetForegroundColor(Color::DarkGrey),
-            Print("save/load/delete profile by name"),
+            Print("save/load profile by name"),
             SetForegroundColor(Color::White)
         )?;
         queue!(
@@ -906,8 +904,7 @@ fn handle_key_event(key: KeyEvent, config: &Arc<Mutex<SharedConfig>>, state: &mu
             state.input_buffer.clear();
         }
         KeyCode::Char('D') => {
-            state.input_mode = InputMode::Delete;
-            state.input_buffer.clear();
+            delete_selected_profile(state);
         }
         KeyCode::Esc => {
             state.exported_kb1.clear();
@@ -968,7 +965,6 @@ fn handle_prompt_key(key: KeyEvent, config: &Arc<Mutex<SharedConfig>>, state: &m
             match state.input_mode {
                 InputMode::Save => save_named_profile(config, state, &name),
                 InputMode::Load => load_named_profile(config, state, &name),
-                InputMode::Delete => delete_named_profile(state, &name),
                 InputMode::Import => import_kb1(config, state, &name),
                 InputMode::None => {}
             }
@@ -1104,13 +1100,19 @@ fn load_named_profile(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState, na
     }
 }
 
-fn delete_named_profile(state: &mut UiState, name: &str) {
-    if name.is_empty() {
-        state.status_line = "Name required".to_string();
+fn delete_selected_profile(state: &mut UiState) {
+    if state.profiles.is_empty() {
+        state.status_line = "No profiles".to_string();
         return;
     }
 
-    match delete_profile(name) {
+    let (name, is_device) = state.profiles[state.selected_profile].clone();
+    if is_device {
+        state.status_line = "Cannot delete device profiles".to_string();
+        return;
+    }
+
+    match delete_profile(&name) {
         Ok(()) => {
             state.status_line = format!("Deleted '{}'", name);
             state.refresh_local_and_trigger_scan();
