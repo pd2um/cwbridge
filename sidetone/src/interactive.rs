@@ -59,8 +59,6 @@ struct UiState {
     last_refresh: Instant,
     focus: FocusArea,
     selected_config_item: ConfigItem,
-    blink_phase: bool,  // For blinking DIT/DAH indicators
-    last_blink: Instant,
     first_draw: bool,
     profile_rx: mpsc::Receiver<Vec<(String, bool)>>,
     profile_tx: mpsc::Sender<()>,  // trigger a refresh
@@ -104,8 +102,6 @@ impl UiState {
             last_refresh: Instant::now(),
             focus: FocusArea::Config,
             selected_config_item: ConfigItem::Frequency,
-            blink_phase: false,
-            last_blink: Instant::now(),
             first_draw: true,
             profile_rx: result_rx,
             profile_tx: trigger_tx,
@@ -222,12 +218,6 @@ pub fn run_interactive(config: Arc<Mutex<SharedConfig>>) {
             Err(e) => {
                 state.status_line = format!("Error: {}", e);
             }
-        }
-
-        // Update blink phase for DIT/DAH indicators
-        if state.last_blink.elapsed() > Duration::from_millis(150) {
-            state.blink_phase = !state.blink_phase;
-            state.last_blink = Instant::now();
         }
 
         // Auto-clear KB1 export after 5 seconds
@@ -347,7 +337,6 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
 
     let content_top = y;
     let content_lines = rows.saturating_sub(y + 5);
-    let _right_col = cols.saturating_sub(left_col + 1);
     // Fixed layout: no shifting when KB1/prompt appears or disappears
     let bottom_lines: u16 = if state.show_help { 12 } else { 3 };
     // collapsed: divider(1) + info(1) + border(1) = 3
