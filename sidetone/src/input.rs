@@ -139,7 +139,11 @@ fn key_from_str(s: &str) -> Key {
         "kp/" | "kpdivide" => Key::KpDivide,
         "kpdel" | "kpdelete" => Key::KpDelete,
         other => {
-            eprintln!("error: unknown key {:?}", other);
+            eprintln!("error: unknown key '{}'", other);
+            eprintln!("examples: a-z, 0-9, f1-f12, space, enter, tab, esc, ctrl, shift, alt,");
+            eprintln!("          lctrl, rctrl, lshift, rshift, lalt, ralt, cmd, up, down,");
+            eprintln!("          left, right, comma, dot, slash, minus, equal, backquote,");
+            eprintln!("          mouse1, mouse2, mouse3");
             std::process::exit(1);
         }
     }
