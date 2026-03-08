@@ -1166,7 +1166,7 @@ fn load_selected_profile(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState)
     let (name, is_device) = state.profiles[state.selected_profile].clone();
 
     if is_device {
-        state.status_line = format!("Cannot load device profiles via TUI yet ({})", name);
+        state.status_line = format!("[D] '{}' — device profiles are read-only", name);
         return;
     }
 
