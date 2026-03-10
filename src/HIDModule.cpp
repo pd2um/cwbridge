@@ -257,15 +257,6 @@ void HIDModule::handleMorseDecodeEvent(KeyEvent event) {
     bool isRelease = (event == EVENT_LEFT_RELEASE || event == EVENT_RIGHT_RELEASE);
 
     if (isPress) {
-        if (_elementSent) {
-            unsigned long gap = now - _lastElementTime;
-            if (_morseLength > 0 && gap > refDit * 3UL) {
-                flushMorseDecodeBuffer();
-            }
-            if (_morseLength == 0 && !_wordSpaceSent && gap > refDit * 7UL) {
-                emitDecodedSpace();
-            }
-        }
         _pressStartTime = now;
         _trackingLeft = isLeft;
     }

@@ -11,6 +11,7 @@ Components are versioned independently:
 
 | Web | Firmware | Sidetone | Config struct | Notes |
 |-----|----------|----------|---------------|-------|
+| 1.6.0-alpha | 1.6.0-alpha.1 | 1.6.0-alpha | v26-byte | Firmware-only fix: Morse decode keeps consecutive dah elements in one character |
 | 1.6.0-alpha | 1.6.0-alpha | 1.6.0-alpha | v26-byte | Added Morse decode emulation mode (decoded text output) |
 | 1.5.0 | 1.5.0 | 1.5.0 | v26-byte | Unified stable release; aligned major.minor across components |
 | 1.5.0-α2 | 1.4.0-α2 | 1.5.0-α1 | v26-byte | On-device DAC sidetone (TC5 + PAM8403); web configurator updated |
@@ -33,6 +34,13 @@ Components are versioned independently:
 
 - Emulation enum extended with `EMULATION_MORSE_DECODE`
 - Config validation accepts the new emulation mode value
+
+## [fw 1.6.0-alpha.1] — 2026-03-11
+
+### Fixed
+
+- Morse decode in iambic modes no longer splits consecutive dah elements into separate letters
+- Letter/word boundary detection now relies on inactivity timing, preventing `m` (`--`) from becoming `tt`
 
 ## [web 1.6.0-alpha] — 2026-03-11
 
