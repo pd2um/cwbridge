@@ -1,5 +1,38 @@
 #include "HIDModule.h"
 
+#include <string.h>
+
+namespace {
+struct MorseDecodeEntry {
+    const char* code;
+    char value;
+};
+
+const MorseDecodeEntry MORSE_DECODE_TABLE[] = {
+    {".-", 'a'},   {"-...", 'b'}, {"-.-.", 'c'}, {"-..", 'd'},  {".", 'e'},
+    {"..-.", 'f'}, {"--.", 'g'},  {"....", 'h'}, {"..", 'i'},   {".---", 'j'},
+    {"-.-", 'k'},  {".-..", 'l'}, {"--", 'm'},   {"-.", 'n'},   {"---", 'o'},
+    {".--.", 'p'}, {"--.-", 'q'}, {".-.", 'r'},  {"...", 's'},  {"-", 't'},
+    {"..-", 'u'},  {"...-", 'v'}, {".--", 'w'},  {"-..-", 'x'}, {"-.--", 'y'},
+    {"--..", 'z'},
+    {"-----", '0'}, {".----", '1'}, {"..---", '2'}, {"...--", '3'}, {"....-", '4'},
+    {".....", '5'}, {"-....", '6'}, {"--...", '7'}, {"---..", '8'}, {"----.", '9'},
+    {".-.-.-", '.'}, {"--..--", ','}, {"..--..", '?'}, {"-..-.", '/'},
+    {"-....-", '-'}, {"-.-.--", '!'}, {"-.--.", '('}, {"-.--.-", ')'},
+    {".-..-.", '"'}, {".----.", '\''}, {"---...", ':'}, {"-.-.-.", ';'},
+    {"-...-", '='}, {".-.-.", '+'}, {"..--.-", '_'}, {".--.-.", '@'}
+};
+
+char decodeMorseSequence(const char* sequence) {
+    for (size_t i = 0; i < sizeof(MORSE_DECODE_TABLE) / sizeof(MORSE_DECODE_TABLE[0]); i++) {
+        if (strcmp(MORSE_DECODE_TABLE[i].code, sequence) == 0) {
+            return MORSE_DECODE_TABLE[i].value;
+        }
+    }
+    return '?';
+}
+}
+
 HIDModule::HIDModule() 
     : _leftKeyPressed(false),
       _rightKeyPressed(false),
@@ -9,7 +42,10 @@ HIDModule::HIDModule()
       _elementSent(false),
       _trackingLeft(true),
       _adaptedDit(0),
-      _debug(false) {
+    _debug(false),
+    _morseBuffer{0},
+    _morseLength(0),
+    _wordSpaceSent(false) {
 }
 
 bool HIDModule::begin(CWBridgeConfig* config) {
@@ -17,7 +53,8 @@ bool HIDModule::begin(CWBridgeConfig* config) {
     
     // Initialize USB HID based on emulation mode
     if (_config->emulationMode == EMULATION_KEYBOARD ||
-        _config->emulationMode == EMULATION_MORSE_TEXT) {
+        _config->emulationMode == EMULATION_MORSE_TEXT ||
+        _config->emulationMode == EMULATION_MORSE_DECODE) {
         Keyboard.begin();
     } else if (_config->emulationMode == EMULATION_MOUSE) {
         Mouse.begin();
@@ -28,6 +65,9 @@ bool HIDModule::begin(CWBridgeConfig* config) {
     _trackingLeft    = true;
     _adaptedDit      = 0;
     _debug           = false;
+    _morseLength     = 0;
+    _morseBuffer[0]  = '\0';
+    _wordSpaceSent   = false;
     
     _enabled = true;
     return true;
@@ -35,9 +75,18 @@ bool HIDModule::begin(CWBridgeConfig* config) {
 
 void HIDModule::update() {
     if (!_enabled) return;
-    
-    // Periodic update if needed
-    // For basic HID emulation, event-driven is sufficient
+
+    if (_config->emulationMode == EMULATION_MORSE_DECODE && _elementSent) {
+        unsigned long gap = millis() - _lastElementTime;
+        unsigned long refDit = currentMorseRefDit();
+
+        if (_morseLength > 0 && gap > refDit * 3UL) {
+            flushMorseDecodeBuffer();
+        }
+        if (_morseLength == 0 && !_wordSpaceSent && gap > refDit * 7UL) {
+            emitDecodedSpace();
+        }
+    }
 }
 
 void HIDModule::handleEvent(KeyEvent event) {
@@ -59,10 +108,20 @@ void HIDModule::handleEvent(KeyEvent event) {
             handleMorseTextEvent(event);
             break;
 
+        case EMULATION_MORSE_DECODE:
+            handleMorseDecodeEvent(event);
+            break;
+
         case EMULATION_GAMEPAD:
             // Future implementation
             break;
     }
+}
+
+unsigned long HIDModule::currentMorseRefDit() const {
+    unsigned long cfgDit = ditDurationMs(_config->wpm);
+    bool iambicMode = (_config->keyMode != MODE_STRAIGHT_KEY);
+    return (!iambicMode && _config->morseAdaptive && _adaptedDit > 0) ? _adaptedDit : cfgDit;
 }
 
 // Output ITU dot-dash notation via keyboard HID.
@@ -83,13 +142,8 @@ void HIDModule::handleEvent(KeyEvent event) {
 //   > 7× dit  → word space (' / ')
 void HIDModule::handleMorseTextEvent(KeyEvent event) {
     unsigned long now    = millis();
-    unsigned long cfgDit = ditDurationMs(_config->wpm);
-
-    // In keyed modes the IambicKeyer controls timing → use configured WPM.
-    // In straight key mode an adaptive running average can track actual speed.
     bool iambicMode = (_config->keyMode != MODE_STRAIGHT_KEY);
-    unsigned long refDit = (!iambicMode && _config->morseAdaptive && _adaptedDit > 0)
-                           ? _adaptedDit : cfgDit;
+    unsigned long refDit = currentMorseRefDit();
 
     bool isLeft    = (event == EVENT_LEFT_PRESS  || event == EVENT_LEFT_RELEASE);
     bool isPress   = (event == EVENT_LEFT_PRESS  || event == EVENT_RIGHT_PRESS);
@@ -164,6 +218,94 @@ void HIDModule::handleMorseTextEvent(KeyEvent event) {
     }
 }
 
+void HIDModule::flushMorseDecodeBuffer() {
+    if (_morseLength == 0) return;
+
+    _morseBuffer[_morseLength] = '\0';
+    char decoded = decodeMorseSequence(_morseBuffer);
+    Keyboard.press(decoded);
+    Keyboard.release(decoded);
+
+    if (_debug) {
+        Serial.print(F("[decode] "));
+        Serial.print(_morseBuffer);
+        Serial.print(F(" -> "));
+        Serial.println(decoded);
+    }
+
+    _morseLength = 0;
+    _morseBuffer[0] = '\0';
+}
+
+void HIDModule::emitDecodedSpace() {
+    Keyboard.press(' ');
+    Keyboard.release(' ');
+    _wordSpaceSent = true;
+
+    if (_debug) {
+        Serial.println(F("[decode] word gap -> <space>"));
+    }
+}
+
+void HIDModule::handleMorseDecodeEvent(KeyEvent event) {
+    unsigned long now = millis();
+    bool iambicMode = (_config->keyMode != MODE_STRAIGHT_KEY);
+    unsigned long refDit = currentMorseRefDit();
+
+    bool isLeft    = (event == EVENT_LEFT_PRESS  || event == EVENT_LEFT_RELEASE);
+    bool isPress   = (event == EVENT_LEFT_PRESS  || event == EVENT_RIGHT_PRESS);
+    bool isRelease = (event == EVENT_LEFT_RELEASE || event == EVENT_RIGHT_RELEASE);
+
+    if (isPress) {
+        if (_elementSent) {
+            unsigned long gap = now - _lastElementTime;
+            if (_morseLength > 0 && gap > refDit * 3UL) {
+                flushMorseDecodeBuffer();
+            }
+            if (_morseLength == 0 && !_wordSpaceSent && gap > refDit * 7UL) {
+                emitDecodedSpace();
+            }
+        }
+        _pressStartTime = now;
+        _trackingLeft = isLeft;
+    }
+
+    if (isRelease) {
+        if (isLeft != _trackingLeft) return;
+
+        char symbol;
+        if (iambicMode) {
+            symbol = isLeft ? '.' : '-';
+        } else {
+            unsigned long dur = now - _pressStartTime;
+            symbol = (dur < refDit * 2UL) ? '.' : '-';
+            if (symbol == '.' && _config->morseAdaptive) {
+                _adaptedDit = (_adaptedDit == 0) ? dur : (_adaptedDit * 7 + dur) / 8;
+            }
+            if (_debug) {
+                Serial.print(F("[decode] dur="));
+                Serial.print(dur);
+                Serial.print(F("ms -> "));
+                Serial.println(symbol);
+            }
+        }
+
+        if (_morseLength < sizeof(_morseBuffer) - 1) {
+            _morseBuffer[_morseLength++] = symbol;
+            _morseBuffer[_morseLength] = '\0';
+        } else {
+            _morseLength = 0;
+            _morseBuffer[0] = '\0';
+            Keyboard.press('?');
+            Keyboard.release('?');
+        }
+
+        _lastElementTime = now;
+        _elementSent = true;
+        _wordSpaceSent = false;
+    }
+}
+
 void HIDModule::onConfigUpdate(CWBridgeConfig* config) {
     // Release any pressed keys before changing configuration
     if (_leftKeyPressed) {
@@ -176,6 +318,14 @@ void HIDModule::onConfigUpdate(CWBridgeConfig* config) {
     }
     
     _config = config;
+    _pressStartTime = 0;
+    _lastElementTime = 0;
+    _elementSent = false;
+    _trackingLeft = true;
+    _adaptedDit = 0;
+    _morseLength = 0;
+    _morseBuffer[0] = '\0';
+    _wordSpaceSent = false;
     
     // Reinitialize if emulation mode changed
     // Note: In a full implementation, you'd need to track the previous mode

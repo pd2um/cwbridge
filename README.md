@@ -23,7 +23,7 @@ That's it — no drivers, no build tools, no software to install.
 
 ## Features
 
-- **USB HID emulation** — keyboard, mouse, or morse text mode; configurable key assignments, modifier keys
+- **USB HID emulation** — keyboard, mouse, morse text, or morse decode mode; configurable key assignments, modifier keys
 - **Iambic keyer** — Iambic A/B, Ultimatic, Bug mode; squeeze memory; configurable WPM
 - **LED feedback** — blinks with each element, idle breathing pattern
 - **Flash storage** — configuration survives power cycles (`save` / `erase` commands)
@@ -36,7 +36,6 @@ That's it — no drivers, no build tools, no software to install.
 
 - On-device DAC sidetone refinements (waveform/envelope tuning)
 - Memory keyer (store and replay messages)
-- Morse decoder
 
 ## Hardware
 
@@ -109,7 +108,7 @@ Or use any terminal at 115200 baud.
 
 ```text
 set mode <0-4>        key mode  0=Straight  1=IambicA  2=IambicB  3=Ultimatic  4=Bug
-set emulation <k|m|t> emulation k=Keyboard  m=Mouse  t=Morse text
+set emulation <k|m|t|d> emulation k=Keyboard  m=Mouse  t=Morse text  d=Morse decode
 set leftkey <key>     dit key (e.g. z, [, <space>, <f1>)
 set rightkey <key>    dah key
 set key <key>         both paddles (straight key)
@@ -266,11 +265,11 @@ The three components are versioned independently:
 
 | Component | Version location | Current |
 |---|---|---|
-| Firmware | `include/Version.h` | 1.5.0 |
-| Web configurator | `web/index.html` (`_webVersion`) | 1.5.0 |
-| Sidetone app | `sidetone/Cargo.toml` | 1.5.0 |
+| Firmware | `include/Version.h` | 1.6.0-alpha |
+| Web configurator | `web/index.html` (`_webVersion`) | 1.6.0-alpha |
+| Sidetone app | `sidetone/Cargo.toml` | 1.6.0-alpha |
 
-Git tags use a component prefix: `fw/1.5.0`, `web/1.5.0`, `sidetone/1.5.0`.
+Git tags use a component prefix: `fw/1.6.0-alpha`, `web/1.6.0-alpha`, `sidetone/1.6.0-alpha`.
 
 The web-configurator and firmware share the same config struct (26-byte binary
 format). When the struct changes, both must be updated. The sidetone app is fully
@@ -286,6 +285,7 @@ work together.
 | USB HID — keyboard            | done     | |
 | USB HID — mouse               | done     | |
 | USB HID — morse text output   | done     | types ITU dot-dash notation (`.-/`) via keyboard HID |
+| USB HID — morse decode output | done     | decodes Morse timing to text characters and spaces |
 | Iambic keyer (A/B/Ultimatic/Bug) | done  | |
 | Input debouncing              | done     | |
 | Flash storage                 | done     | |
@@ -296,7 +296,6 @@ work together.
 | Sidetone (companion app)      | done     | see `sidetone/` |
 | DAC sidetone on-device        | done     | XIAO A0/DAC0 with envelope ramp |
 | Memory keyer                  | planned  | |
-| Morse decoder                 | planned  | |
 
 ## Project Structure
 

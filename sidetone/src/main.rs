@@ -322,7 +322,7 @@ fn main() {
     }));
 
     const SIDETONE_VERSION: &str = env!("CARGO_PKG_VERSION");
-    const FIRMWARE_VERSION: &str = "1.5.0";
+    const FIRMWARE_VERSION: &str = "1.6.0-alpha";
     
     println!("sidetone v{} (fw v{})  {} Hz  {}%  (dit='{}' dah='{}')",
         SIDETONE_VERSION,
@@ -367,7 +367,7 @@ fn main() {
 
 fn print_help() {
     const SIDETONE_VERSION: &str = env!("CARGO_PKG_VERSION");
-    const FIRMWARE_VERSION: &str = "1.5.0";
+    const FIRMWARE_VERSION: &str = "1.6.0-alpha";
     
     println!("sidetone {} — CWBridge audio sidetone (for fw {})\n", SIDETONE_VERSION, FIRMWARE_VERSION);
     println!("  --freq HZ        tone frequency in Hz (default 700)");

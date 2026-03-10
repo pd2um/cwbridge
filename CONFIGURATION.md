@@ -89,6 +89,16 @@ set wpm 20
 status
 ```
 
+#### Morse Decode Output
+
+Let CWBridge decode the Morse timing itself and type translated characters and spaces:
+
+```text
+set emulation d
+set wpm 20
+status
+```
+
 #### Contest/Fast CW
 
 High-speed CW with reduced debounce:
@@ -128,6 +138,7 @@ status
 - `k` or `keyboard` - **Keyboard Mode**: Paddles generate keystrokes
 - `m` or `mouse` - **Mouse Mode**: Paddles act as mouse buttons
 - `t` or `morsetext` - **Morse Text Mode**: Types ITU dot-dash notation (`.` `-` ` ` `/`)
+- `d` or `morsedecode` - **Morse Decode Mode**: Decodes Morse timing and types translated characters and spaces
 - `g` or `gamepad` - **Gamepad Mode**: (planned)
 
 #### Paddle Keys (set leftkey / set rightkey)
@@ -392,7 +403,7 @@ status              show all settings
 help                show command list
 
 set mode <0-4>      key mode (0=Straight 1=IambicA 2=IambicB 3=Ultimatic 4=Bug)
-set emulation <k|m|t> keyboard, mouse, or morse text
+set emulation <k|m|t|d> keyboard, mouse, morse text, or morse decode
 set leftkey <key>   left paddle / dit key
 set rightkey <key>  right paddle / dah key
 set wpm <5-60>      speed in WPM

@@ -11,6 +11,7 @@ Components are versioned independently:
 
 | Web | Firmware | Sidetone | Config struct | Notes |
 |-----|----------|----------|---------------|-------|
+| 1.6.0-alpha | 1.6.0-alpha | 1.6.0-alpha | v26-byte | Added Morse decode emulation mode (decoded text output) |
 | 1.5.0 | 1.5.0 | 1.5.0 | v26-byte | Unified stable release; aligned major.minor across components |
 | 1.5.0-α2 | 1.4.0-α2 | 1.5.0-α1 | v26-byte | On-device DAC sidetone (TC5 + PAM8403); web configurator updated |
 | 1.5.0-α2 | 1.4.0-α1 | 1.5.0-α1 | v26-byte | Fix: web update-check uses full prerelease versions (alpha < beta < rc) |
@@ -21,6 +22,34 @@ Components are versioned independently:
 | 1.2.0 | 1.2.0 | 1.2.0 | v26-byte | Initial KeyBridge release |
 
 ---
+
+## [fw 1.6.0-alpha] — 2026-03-11
+
+### Added
+
+- New emulation mode: **Morse decode** (`set emulation d`) that translates Morse timing to text characters
+
+### Changed
+
+- Emulation enum extended with `EMULATION_MORSE_DECODE`
+- Config validation accepts the new emulation mode value
+
+## [web 1.6.0-alpha] — 2026-03-11
+
+### Added
+
+- New Emulation option: **Morse decode**
+- Test tab notes and adaptive timing UI now apply to Morse text and Morse decode modes
+
+### Changed
+
+- Preset text updated to describe decoded text output mode
+
+## [sidetone 1.6.0-alpha] — 2026-03-11
+
+### Changed
+
+- Firmware compatibility label set to `1.6.0-alpha`
 
 ## [fw 1.5.0] — 2026-03-10
 

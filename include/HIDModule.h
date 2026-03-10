@@ -32,6 +32,10 @@ private:
 
     // Morse text emulation (ITU dot-dash notation)
     void handleMorseTextEvent(KeyEvent event);
+    void handleMorseDecodeEvent(KeyEvent event);
+    void flushMorseDecodeBuffer();
+    void emitDecodedSpace();
+    unsigned long currentMorseRefDit() const;
 
     // State tracking
     bool _leftKeyPressed;
@@ -45,6 +49,9 @@ private:
     bool          _trackingLeft;     // which paddle started the current press
     unsigned long _adaptedDit;       // rolling average of measured dit durations (0 = not yet calibrated)
     bool          _debug;             // enable verbose timing output on Serial
+    char          _morseBuffer[8];   // current .- sequence being collected
+    uint8_t       _morseLength;
+    bool          _wordSpaceSent;
 };
 
 #endif // HID_MODULE_H

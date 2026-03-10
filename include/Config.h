@@ -27,7 +27,8 @@ enum EmulationMode {
     EMULATION_KEYBOARD   = 0,
     EMULATION_MOUSE      = 1,
     EMULATION_GAMEPAD    = 2,
-    EMULATION_MORSE_TEXT = 3   // ITU dot-dash notation: outputs . - ' ' and ' / ' as keystrokes
+    EMULATION_MORSE_TEXT = 3,  // ITU dot-dash notation: outputs . - ' ' and ' / ' as keystrokes
+    EMULATION_MORSE_DECODE = 4 // Decodes Morse and outputs translated text characters and spaces
 };
 
 // Configuration structure
