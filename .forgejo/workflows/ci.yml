@@ -421,7 +421,10 @@ jobs:
     name: Deploy Pages
     runs-on: codeberg-small
     needs: [ firmware ]
-    if: startsWith(github.ref, 'refs/tags/fw/') || startsWith(github.ref, 'refs/tags/web/')
+    if: |
+      github.event_name == 'workflow_dispatch'
+      || startsWith(github.ref, 'refs/tags/fw/')
+      || startsWith(github.ref, 'refs/tags/web/')
 
     steps:
       - uses: actions/checkout@v3
