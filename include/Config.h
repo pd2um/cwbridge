@@ -4,8 +4,9 @@
 #include <Arduino.h>
 
 // Default pin assignments (can be changed at runtime via config)
-#define DEFAULT_PIN_LEFT_PADDLE  6
-#define DEFAULT_PIN_RIGHT_PADDLE 7
+// Note: avoid D6/D7 (TX/RX) — those pins drive the TX/RX LEDs on the XIAO SAMD21
+#define DEFAULT_PIN_LEFT_PADDLE  1
+#define DEFAULT_PIN_RIGHT_PADDLE 2
 // PIN_LED is already defined by the board variant as LED_BUILTIN
 
 // Valid pins on Seeeduino XIAO SAMD21: 0-10

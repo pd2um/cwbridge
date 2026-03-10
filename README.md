@@ -46,18 +46,15 @@ That's it — no drivers, no build tools, no software to install.
 - Morse straight key or iambic paddle
 - USB-C cable
 
-CWBridge runs on the same hardware as [PE1HVH's Configurable Morse Code Interface](https://github.com/pe1hvh/configurable_morse_code_interface), a well-documented DIY project by PE1HVH. His project is where this hardware
-combination originated: Seeeduino XIAO SAMD21 on pins 6/7/GND, housed in a 3D-printed case.
-If you want a ready-made enclosure design or an alternative firmware with a WebUSB
-online configurator, take a look at his project.
-
 ### Wiring
 
 ```text
-Pin 6  →  Left paddle / dit  (closes to GND when pressed)
-Pin 7  →  Right paddle / dah (closes to GND when pressed)
+Pin 1  →  Left paddle / dit  (closes to GND when pressed)
+Pin 2  →  Right paddle / dah (closes to GND when pressed)
 GND    →  Key common
 ```
+
+> **Note:** avoid using D6/D7 for paddle connections — those pins are hardwired to the TX/RX LEDs on the XIAO SAMD21 and will cause them to blink with every keypress.
 
 A 3.5 mm or 6.35 mm stereo jack works well. Tip = dit, ring = dah, sleeve = GND.
 
