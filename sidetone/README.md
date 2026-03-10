@@ -34,6 +34,7 @@ Options:
   --vol PCT        volume 0-100 (default: 50, or from device)
   --dit KEY        dit paddle key override
   --dah KEY        dah paddle key override
+  --stealth-events use lock-free hidden HID keys (F13/F16)
   --config KB1:... parse CWBridge export string directly
   --no-device      do not attempt serial device lookup
   --ignore-config  ignore device config and use defaults/CLI only
@@ -57,6 +58,7 @@ System Settings → Privacy & Security → Accessibility.
 - If the serial port is busy (for example browser connected), sidetone falls back
   to cached per-device config in `~/.config/cwbridge/sidetone-<serial>.json`.
 - `--dit` and `--dah` override the device-configured keys (`set leftkey` / `set rightkey`).
+- `--stealth-events` sets DIT/DAH to `f13` / `f16` unless you override with `--dit`/`--dah`.
 - Keys are observed passively; they still reach whatever application is in focus.
 - **TUI key conflicts:** If you map DIT/DAH to keys used by the TUI (Q, H, TAB, arrows, J/K, 
   1/2, S/L/D/R/E, Enter, Esc), a warning indicator (⚠) appears. The TUI will intercept those

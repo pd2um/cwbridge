@@ -183,8 +183,8 @@ Useful if your paddle is wired backwards or you prefer reversed operation.
 
 #### Audio settings (on-device)
 
-These control the on-device audio module, which is not yet implemented.
-For working audio sidetone, see `sidetone/` instead.
+These control the on-device audio module (DAC sidetone on XIAO A0/DAC0).
+The desktop companion in `sidetone/` is optional.
 
 **Enable Audio (set audio):**
 
@@ -193,8 +193,8 @@ For working audio sidetone, see `sidetone/` instead.
 
 **Frequency (set freq):**
 
-- Range: 400-1000 Hz
-- Default: 600 Hz
+- Runtime range: 500-900 Hz
+- Default: 700 Hz
 - Common: 600-800 Hz for morse sidetone
 
 **Volume (set volume):**
@@ -233,7 +233,7 @@ const CWBridgeConfig DEFAULT_CONFIG = {
     .modifierKeys = 0,
     
     .sidetoneEnabled = true,
-    .sidetoneFrequency = 600,
+    .sidetoneFrequency = 700,
     .sidetoneVolume = 50,
     
     .ledEnabled = true,

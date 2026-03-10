@@ -1,10 +1,47 @@
 #include "AudioModule.h"
+#include <math.h>
+
+namespace {
+constexpr uint32_t SAMPLE_RATE_HZ = 24000;
+constexpr uint8_t TABLE_BITS = 6;
+constexpr uint16_t TABLE_SIZE = 1U << TABLE_BITS;
+constexpr uint8_t PHASE_INDEX_SHIFT = 32U - TABLE_BITS;
+constexpr uint16_t DAC_MIDPOINT = 512;
+constexpr uint16_t ENVELOPE_MAX = 32767;
+constexpr uint8_t ENVELOPE_RAMP_MS = 4;
+constexpr uint16_t ENVELOPE_STEP =
+    (ENVELOPE_MAX + ((SAMPLE_RATE_HZ * ENVELOPE_RAMP_MS) / 1000) - 1) /
+    ((SAMPLE_RATE_HZ * ENVELOPE_RAMP_MS) / 1000);
+
+volatile uint32_t g_phaseAcc = 0;
+volatile uint32_t g_phaseInc = 0;
+volatile uint16_t g_envelope = 0;
+volatile uint16_t g_envelopeTarget = 0;
+volatile uint16_t g_volumeQ15 = 0;
+volatile bool g_outputEnabled = false;
+bool g_waveTableReady = false;
+
+int16_t g_waveTable[TABLE_SIZE];
+
+inline void syncTC5() {
+    while (TC5->COUNT16.STATUS.bit.SYNCBUSY) {}
+}
+
+void writeDacSample(uint16_t sample) {
+    if (!DAC->STATUS.bit.SYNCBUSY) {
+        DAC->DATA.reg = sample & 0x03FF;
+    }
+}
+}  // namespace
+
+extern "C" void TC5_Handler(void);
 
 AudioModule::AudioModule() 
     : _toneActive(false),
-      _currentFrequency(600),
+      _timerRunning(false),
+      _currentFrequency(700),
       _currentVolume(50),
-      _pwmPin(A0) {  // Default PWM pin, can be configured
+      _dacPin(A0) {
 }
 
 bool AudioModule::begin(CWBridgeConfig* config) {
@@ -16,13 +53,15 @@ bool AudioModule::begin(CWBridgeConfig* config) {
         return true;  // Not an error, just disabled
     }
     
-    _currentFrequency = _config->sidetoneFrequency;
-    _currentVolume = _config->sidetoneVolume;
+    _currentFrequency = clampFrequency(_config->sidetoneFrequency);
+    _currentVolume = clampVolume(_config->sidetoneVolume);
     
-    // Initialize PWM for audio output
-    // This is a placeholder - actual implementation would configure
-    // PWM hardware for tone generation
-    initPWM();
+    initDAC();
+    if (!initSampleTimer()) {
+        _enabled = false;
+        return false;
+    }
+    updateSynthesisState();
     
     _enabled = _config->sidetoneEnabled;
     return true;
@@ -30,12 +69,6 @@ bool AudioModule::begin(CWBridgeConfig* config) {
 
 void AudioModule::update() {
     if (!_enabled) return;
-    
-    // Periodic update for audio processing
-    // Future implementation could handle:
-    // - Tone envelope shaping
-    // - Volume ramping
-    // - Waveform generation
 }
 
 void AudioModule::handleEvent(KeyEvent event) {
@@ -61,76 +94,174 @@ void AudioModule::handleEvent(KeyEvent event) {
 }
 
 void AudioModule::onConfigUpdate(CWBridgeConfig* config) {
-    // Stop any active tone before updating config
-    if (_toneActive) {
-        stopTone();
-    }
-    
     _config = config;
+    _currentFrequency = clampFrequency(_config->sidetoneFrequency);
+    _currentVolume = clampVolume(_config->sidetoneVolume);
     _enabled = _config->audioModuleEnabled && _config->sidetoneEnabled;
-    
-    // Update audio parameters
-    if (_enabled) {
-        setFrequency(_config->sidetoneFrequency);
-        setVolume(_config->sidetoneVolume);
+
+    if (!_enabled) {
+        stopTone();
+    } else {
+        updateSynthesisState();
     }
 }
 
 void AudioModule::startTone() {
     if (!_enabled || _toneActive) return;
-    
+
     _toneActive = true;
-    
-    // TODO: Implement actual tone generation using PWM
-    // Example approach:
-    // - Configure timer for desired frequency
-    // - Set duty cycle based on volume
-    // - Enable PWM output
-    
-    // Placeholder: Arduino tone() function could be used for basic implementation
-    // tone(_pwmPin, _currentFrequency);
+    noInterrupts();
+    g_outputEnabled = true;
+    g_envelopeTarget = ENVELOPE_MAX;
+    interrupts();
 }
 
 void AudioModule::stopTone() {
     if (!_toneActive) return;
-    
+
     _toneActive = false;
-    
-    // TODO: Stop PWM tone generation
-    // noTone(_pwmPin);
+    noInterrupts();
+    g_envelopeTarget = 0;
+    interrupts();
 }
 
 void AudioModule::setFrequency(uint16_t frequency) {
-    _currentFrequency = frequency;
-    
-    // TODO: Update PWM frequency if tone is active
-    if (_toneActive) {
-        updatePWM();
-    }
+    _currentFrequency = clampFrequency(frequency);
+    updateSynthesisState();
 }
 
 void AudioModule::setVolume(uint8_t volume) {
-    _currentVolume = volume;
-    
-    // TODO: Adjust PWM duty cycle for volume control
-    if (_toneActive) {
-        updatePWM();
+    _currentVolume = clampVolume(volume);
+    updateSynthesisState();
+}
+
+void AudioModule::initDAC() {
+    if (!g_waveTableReady) {
+        for (uint16_t i = 0; i < TABLE_SIZE; ++i) {
+            const float phase = (2.0f * PI * static_cast<float>(i)) / static_cast<float>(TABLE_SIZE);
+            g_waveTable[i] = static_cast<int16_t>(sinf(phase) * 511.0f);
+        }
+        g_waveTableReady = true;
     }
+
+    analogWriteResolution(10);
+    pinMode(_dacPin, OUTPUT);
+    analogWrite(_dacPin, DAC_MIDPOINT);
 }
 
-void AudioModule::initPWM() {
-    // TODO: Initialize PWM hardware for audio output
-    // This would configure:
-    // - Timer/Counter for PWM
-    // - Output pin
-    // - Initial frequency and duty cycle
-    
-    // Placeholder
-    // pinMode(_pwmPin, OUTPUT);
+bool AudioModule::initSampleTimer() {
+    if (_timerRunning) {
+        return true;
+    }
+
+    PM->APBCMASK.reg |= PM_APBCMASK_TC5;
+    GCLK->CLKCTRL.reg =
+        GCLK_CLKCTRL_ID(GCM_TC4_TC5) |
+        GCLK_CLKCTRL_GEN_GCLK0 |
+        GCLK_CLKCTRL_CLKEN;
+    while (GCLK->STATUS.bit.SYNCBUSY) {}
+
+    TC5->COUNT16.CTRLA.reg = TC_CTRLA_SWRST;
+    syncTC5();
+
+    TC5->COUNT16.CTRLA.reg =
+        TC_CTRLA_MODE_COUNT16 |
+        TC_CTRLA_WAVEGEN_MFRQ |
+        TC_CTRLA_PRESCALER_DIV1 |
+        TC_CTRLA_PRESCSYNC_PRESC;
+    syncTC5();
+
+    const uint16_t compare = static_cast<uint16_t>((SystemCoreClock / SAMPLE_RATE_HZ) - 1U);
+    TC5->COUNT16.CC[0].reg = compare;
+    syncTC5();
+
+    TC5->COUNT16.INTENSET.reg = TC_INTENSET_MC0;
+    NVIC_ClearPendingIRQ(TC5_IRQn);
+    NVIC_SetPriority(TC5_IRQn, 2);
+    NVIC_EnableIRQ(TC5_IRQn);
+
+    TC5->COUNT16.CTRLA.bit.ENABLE = 1;
+    syncTC5();
+
+    _timerRunning = true;
+    return true;
 }
 
-void AudioModule::updatePWM() {
-    // TODO: Update PWM parameters based on current frequency and volume
-    // This would reconfigure the timer for the new frequency
-    // and adjust duty cycle for volume
+void AudioModule::stopSampleTimer() {
+    if (!_timerRunning) {
+        return;
+    }
+    TC5->COUNT16.CTRLA.bit.ENABLE = 0;
+    syncTC5();
+    NVIC_DisableIRQ(TC5_IRQn);
+    _timerRunning = false;
+}
+
+void AudioModule::updateSynthesisState() {
+    const uint32_t phaseInc = static_cast<uint32_t>((static_cast<uint64_t>(_currentFrequency) << 32) / SAMPLE_RATE_HZ);
+    const uint16_t volumeQ15 = static_cast<uint16_t>((static_cast<uint32_t>(_currentVolume) * ENVELOPE_MAX) / 100U);
+
+    noInterrupts();
+    g_phaseInc = phaseInc;
+    g_volumeQ15 = volumeQ15;
+    interrupts();
+}
+
+uint16_t AudioModule::clampFrequency(uint16_t frequency) {
+    if (frequency < MIN_SIDETONE_HZ) return MIN_SIDETONE_HZ;
+    if (frequency > MAX_SIDETONE_HZ) return MAX_SIDETONE_HZ;
+    return frequency;
+}
+
+uint8_t AudioModule::clampVolume(uint8_t volume) {
+    if (volume > 100) return 100;
+    return volume;
+}
+
+extern "C" void TC5_Handler(void) {
+    if (TC5->COUNT16.INTFLAG.bit.MC0 == 0) {
+        return;
+    }
+    TC5->COUNT16.INTFLAG.reg = TC_INTFLAG_MC0;
+
+    uint16_t envelope = g_envelope;
+    const uint16_t target = g_envelopeTarget;
+
+    if (envelope < target) {
+        const uint16_t next = envelope + ENVELOPE_STEP;
+        envelope = (next > target) ? target : next;
+    } else if (envelope > target) {
+        const uint16_t next = (envelope > ENVELOPE_STEP) ? (envelope - ENVELOPE_STEP) : 0;
+        envelope = (next < target) ? target : next;
+    }
+
+    g_envelope = envelope;
+    if ((envelope == 0) && (target == 0)) {
+        g_outputEnabled = false;
+        writeDacSample(DAC_MIDPOINT);
+        return;
+    }
+
+    if (!g_outputEnabled) {
+        writeDacSample(DAC_MIDPOINT);
+        return;
+    }
+
+    const uint32_t phase = g_phaseAcc + g_phaseInc;
+    g_phaseAcc = phase;
+    const uint8_t idx = static_cast<uint8_t>(phase >> PHASE_INDEX_SHIFT);
+
+    const int32_t sample = g_waveTable[idx];
+    const int32_t ampQ15 = (static_cast<int32_t>(envelope) * static_cast<int32_t>(g_volumeQ15)) >> 15;
+    const int32_t scaled = DAC_MIDPOINT + ((sample * ampQ15) >> 15);
+
+    uint16_t out = DAC_MIDPOINT;
+    if (scaled < 0) {
+        out = 0;
+    } else if (scaled > 1023) {
+        out = 1023;
+    } else {
+        out = static_cast<uint16_t>(scaled);
+    }
+    writeDacSample(out);
 }

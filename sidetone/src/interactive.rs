@@ -330,7 +330,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
         SetForegroundColor(Color::DarkGrey),
         Print("├"),
         Print("─".repeat(left_col.saturating_sub(1) as usize)),
-        Print("┼"),
+        Print("┬"),
         Print("─".repeat(box_width.saturating_sub(left_col + 2) as usize)),
         Print("┤"),
         SetForegroundColor(Color::White)
@@ -576,7 +576,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
         SetForegroundColor(Color::DarkGrey),
         Print("├"),
         Print("─".repeat(left_col.saturating_sub(1) as usize)),
-        Print("┼"),
+        Print("┴"),
         Print("─".repeat(box_width.saturating_sub(left_col + 2) as usize)),
         Print("┤"),
         SetForegroundColor(Color::White)
@@ -599,7 +599,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  TAB          "),
+            Print("  TAB             "),
             SetForegroundColor(Color::DarkGrey),
             Print("switch focus area (Config/Profiles)"),
             SetForegroundColor(Color::White)
@@ -610,7 +610,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  ↑/↓ J/K      "),
+            Print("  ↑/↓ J/K         "),
             SetForegroundColor(Color::DarkGrey),
             Print("navigate items within focus area"),
             SetForegroundColor(Color::White)
@@ -621,7 +621,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  ←/→          "),
+            Print("  ←/→             "),
             SetForegroundColor(Color::DarkGrey),
             Print("adjust frequency/volume (when selected)"),
             SetForegroundColor(Color::White)
@@ -632,7 +632,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  ENTER / D    "),
+            Print("  ENTER / D       "),
             SetForegroundColor(Color::DarkGrey),
             Print("remap key / load profile / (D)elete"),
             SetForegroundColor(Color::White)
@@ -643,7 +643,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  1 / 2        "),
+            Print("  1 / 2           "),
             SetForegroundColor(Color::DarkGrey),
             Print("quick remap DIT/DAH keys"),
             SetForegroundColor(Color::White)
@@ -654,7 +654,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  S / L        "),
+            Print("  S / L           "),
             SetForegroundColor(Color::DarkGrey),
             Print("save/load profile by name"),
             SetForegroundColor(Color::White)
@@ -665,7 +665,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  R / I / E / H "),
+            Print("  R / I / E / H   "),
             SetForegroundColor(Color::DarkGrey),
             Print("refresh/import/export KB1/help"),
             SetForegroundColor(Color::White)
@@ -676,7 +676,7 @@ fn draw_ui(config: &Arc<Mutex<SharedConfig>>, state: &mut UiState) -> io::Result
             SetForegroundColor(Color::DarkGrey),
             Print("│ "),
             SetForegroundColor(Color::White),
-            Print("  Q / ESC      "),
+            Print("  Q / ESC         "),
             SetForegroundColor(Color::DarkGrey),
             Print("quit/clear"),
             SetForegroundColor(Color::White)

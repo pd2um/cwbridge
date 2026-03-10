@@ -11,12 +11,98 @@ Components are versioned independently:
 
 | Web | Firmware | Sidetone | Config struct | Notes |
 |-----|----------|----------|---------------|-------|
+| 1.5.0 | 1.5.0 | 1.5.0 | v26-byte | Unified stable release; aligned major.minor across components |
+| 1.5.0-α2 | 1.4.0-α2 | 1.5.0-α1 | v26-byte | On-device DAC sidetone (TC5 + PAM8403); web configurator updated |
+| 1.5.0-α2 | 1.4.0-α1 | 1.5.0-α1 | v26-byte | Fix: web update-check uses full prerelease versions (alpha < beta < rc) |
+| 1.5.0-α1 | 1.4.0-α1 | 1.5.0-α1 | v26-byte | Stealth events (F13/F16 HID keys); transactional web serial |
 | 1.4.1 | ≥ 1.3.0 | ≥ 1.4.0 | v26-byte | Header/version label fixes and UI polish |
 | 1.4.0 | ≥ 1.3.0 | ≥ 1.4.0 | v26-byte | Presets, PWA, responsive, CI overhaul; sidetone auto-config |
 | 1.3.0 | 1.3.0 | 1.3.0 | v26-byte | CWBridge rename — all components in sync |
 | 1.2.0 | 1.2.0 | 1.2.0 | v26-byte | Initial KeyBridge release |
 
 ---
+
+## [fw 1.5.0] — 2026-03-10
+
+### Changed
+
+- Release stabilization from `1.4.0-alpha.x` to **1.5.0**
+- Major.minor aligned with web configurator and sidetone app
+
+## [web 1.5.0] — 2026-03-10
+
+### Changed
+
+- Release stabilization from `1.5.0-alpha.x` to **1.5.0**
+- Version label and embedded firmware target updated to stable 1.5.0
+
+## [sidetone 1.5.0] — 2026-03-10
+
+### Changed
+
+- Release stabilization from `1.5.0-alpha.1` to **1.5.0**
+- Firmware compatibility label set to `1.5.0`
+
+## [fw 1.4.0-alpha.2] — 2026-03-12
+
+### Added
+
+- **AudioModule**: full on-device sidetone via internal DAC (A0/DAC0) and PAM8403 amplifier
+  - TC5 hardware timer at 24 kHz sample rate (Match Frequency mode, GCLK0)
+  - DDS phase accumulator with 64-entry sine LUT (int16_t, ±511 range)
+  - 4 ms linear amplitude envelope for click suppression on start/stop
+  - Q15 volume scaling; runtime frequency (500–900 Hz) and volume (0–100%) control
+  - Auto-powers-down DAC output when envelope reaches zero
+- Wiring documentation added to README (DAC → 1 kΩ/100 nF RC → PAM8403 BTL)
+
+### Changed
+
+- Default sidetone frequency: 600 Hz → **700 Hz** (`Config.h`)
+- CONFIGURATION.md: audio section updated to reflect implemented module
+
+---
+
+## [web 1.5.0-alpha.2] — 2026-03-08
+
+### Fixed
+
+- Update-check now compares full prerelease versions with intelligent prerelease ordering (alpha < beta < rc)
+- Device with v1.4.0-alpha.321 vs embedded v1.4.0-beta.123 now correctly shows update available
+
+### Changed
+
+- `versiondetail` is fetched only when KB1 prerelease flag is true (lazy on-demand)
+- Update comparison uses parsed version components: base semver + prerelease tag + numeric suffix
+
+---
+
+## [fw 1.4.0-alpha.1] — 2026-03-08
+
+### Added
+
+- `set stealth <0|1>` command — configures F13/F16 as paddle keys for lock-free sidetone
+- F13-F24 (0xF0-0xFB) as assignable HID key codes
+- PrintScreen (0xCE), ScrollLock (0xCF), Pause (0xD0) as assignable HID key codes
+
+## [sidetone 1.5.0-alpha.1] — 2026-03-08
+
+### Added
+
+- `--stealth-events` flag — listen for F13/F16 instead of serial key stream
+- F13-F24 support with platform-specific keycode mapping (macOS, Linux, Windows)
+- ScrollLock, Pause, PrintScreen in key-from-string parser and keycode maps
+
+## [web 1.5.0-alpha.1] — 2026-03-08
+
+### Added
+
+- Stealth Events toggle in Keys tab — one-click switch to F13/F16 mode
+- "Stealth Sidetone" application preset
+- F13-F24, PrintScreen, ScrollLock, Pause in key datalist and browser test keyMap
+
+### Changed
+
+- Serial port is now non-locking: opens only during commands, frees port for sidetone between actions
 
 ## [web 1.4.1] — 2026-03-07
 

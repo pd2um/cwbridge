@@ -64,6 +64,12 @@ void printKeyName(char k) {
     else if (code == 0xD8) Serial.print(F("<left>"));
     else if (code == 0xD9) Serial.print(F("<down>"));
     else if (code == 0xDA) Serial.print(F("<up>"));
+    else if (code == 0xCE) Serial.print(F("<printscreen>"));
+    else if (code == 0xCF) Serial.print(F("<scrolllock>"));
+    else if (code == 0xD0) Serial.print(F("<pause>"));
+    else if (code >= 0xF0 && code <= 0xFB) {
+        Serial.print(F("<f")); Serial.print(code - 0xF0 + 13); Serial.print('>');
+    }
     else if (code >= 0xC2 && code <= 0xCD) {
         Serial.print(F("<f")); Serial.print(code - 0xC2 + 1); Serial.print('>');
     }
@@ -124,6 +130,21 @@ char parseKeyChar(const String& value) {
     if (v == "f10") return (char)0xCB;
     if (v == "f11") return (char)0xCC;
     if (v == "f12") return (char)0xCD;
+    if (v == "printscreen" || v == "prtsc") return (char)0xCE;
+    if (v == "scrolllock")                  return (char)0xCF;
+    if (v == "pause")                       return (char)0xD0;
+    if (v == "f13") return (char)0xF0;
+    if (v == "f14") return (char)0xF1;
+    if (v == "f15") return (char)0xF2;
+    if (v == "f16") return (char)0xF3;
+    if (v == "f17") return (char)0xF4;
+    if (v == "f18") return (char)0xF5;
+    if (v == "f19") return (char)0xF6;
+    if (v == "f20") return (char)0xF7;
+    if (v == "f21") return (char)0xF8;
+    if (v == "f22") return (char)0xF9;
+    if (v == "f23") return (char)0xFA;
+    if (v == "f24") return (char)0xFB;
     if (v.length() == 0) return '\0';
     return v[0];
 }
@@ -297,9 +318,11 @@ void processSerialCommands() {
             Serial.println(F("  set key <key>        - Straight key (sets both paddles)"));
             Serial.println(F("  set leftkey <key>    - Left paddle key"));
             Serial.println(F("  set rightkey <key>   - Right paddle key"));
+            Serial.println(F("  set stealth <0|1>    - 1=use F13/F16 event keys (no side-effects)"));
             Serial.println(F("  <key>: z  '['  <space>  <ctrl>  <alt>  <shift>"));
             Serial.println(F("         <esc>  <tab>  <return>  <f1>..<f12>"));
             Serial.println(F("         <up> <down> <left> <right>  <gui>"));
+            Serial.println(F("         <scrolllock> <pause> <printscreen> <f13>..<f24>"));
             Serial.println(F("  set wpm <5-60>       - Words per minute"));
             Serial.println(F("  set debounce <1-50>  - Debounce time in ms"));
             Serial.println(F("  set pin left <0-10>   - GPIO pin for left/straight key"));
@@ -436,6 +459,24 @@ void processSerialCommands() {
                         printKeyName(k);
                         Serial.println();
                         }
+                    }
+
+                } else if (param == "stealth") {
+                    int en = value.toInt();
+                    if (en != 0) {
+                        // Lock-free "invisible" event channel over existing keyboard HID.
+                        // ScrollLock/Pause are typically unused by apps, but still observable.
+                        config.emulationMode = EMULATION_KEYBOARD;
+                        config.modifierKeys = 0;
+                        config.leftPaddleKey = (char)0xF0;   // <f13>
+                        config.rightPaddleKey = (char)0xF3;  // <f16>
+                        configChanged = true;
+                        Serial.println(F("Stealth events enabled: left=<f13>, right=<f16>"));
+                    } else {
+                        config.leftPaddleKey = 'z';
+                        config.rightPaddleKey = 'x';
+                        configChanged = true;
+                        Serial.println(F("Stealth events disabled: left='z', right='x'"));
                     }
                     
                 } else if (param == "wpm") {

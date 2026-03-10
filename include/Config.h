@@ -54,7 +54,7 @@ struct CWBridgeConfig {
     
     // Audio
     bool sidetoneEnabled;
-    uint16_t sidetoneFrequency;   // 400-1000 Hz
+    uint16_t sidetoneFrequency;   // 500-900 Hz (clamped by AudioModule)
     uint8_t sidetoneVolume;       // 0-100%
     
     // LED
@@ -94,7 +94,7 @@ const CWBridgeConfig DEFAULT_CONFIG = {
     .modifierKeys = 0,
     
     .sidetoneEnabled = true,
-    .sidetoneFrequency = 600,
+    .sidetoneFrequency = 700,
     .sidetoneVolume = 50,
     
     .ledEnabled = true,
@@ -103,7 +103,7 @@ const CWBridgeConfig DEFAULT_CONFIG = {
     .autoLetterSpace = true,
     .tuneMode = false,
     
-    .audioModuleEnabled = false,  // Disabled by default, can be enabled
+    .audioModuleEnabled = true,
     .ledModuleEnabled = true,
     .serialModuleEnabled = true,
 

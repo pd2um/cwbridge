@@ -34,6 +34,7 @@ fn main() {
     let mut dah_s = "x".to_string();
     let mut no_device = false;
     let mut ignore_config = false;
+    let mut stealth_events = false;
     let mut kb1_string: Option<String> = None;
     let mut export_config = false;
     let mut profile_save_name: Option<String> = None;
@@ -110,6 +111,9 @@ fn main() {
             }
             "--ignore-config" => {
                 ignore_config = true;
+            }
+            "--stealth-events" => {
+                stealth_events = true;
             }
             "--help" | "-h" => {
                 print_help();
@@ -293,6 +297,17 @@ fn main() {
         std::process::exit(0);
     }
 
+    // Lock-free "invisible" event mode over keyboard HID.
+    // Apply this after device/CLI resolution so it cannot be overwritten by device config.
+    if stealth_events {
+        if !cli_dit {
+            dit_s = "f13".to_string();
+        }
+        if !cli_dah {
+            dah_s = "f16".to_string();
+        }
+    }
+
     // Create shared configuration
     let dit = trigger_from_str(&dit_s);
     let dah = trigger_from_str(&dah_s);
@@ -306,8 +321,12 @@ fn main() {
         dah_name: dah_s.clone(),
     }));
 
-    println!(
-        "sidetone  {} Hz  {}%  (dit='{}' dah='{}')",
+    const SIDETONE_VERSION: &str = env!("CARGO_PKG_VERSION");
+    const FIRMWARE_VERSION: &str = "1.5.0";
+    
+    println!("sidetone v{} (fw v{})  {} Hz  {}%  (dit='{}' dah='{}')",
+        SIDETONE_VERSION,
+        FIRMWARE_VERSION,
         freq as u32,
         (vol * 100.0) as u32,
         dit_s,
@@ -347,7 +366,10 @@ fn main() {
 }
 
 fn print_help() {
-    println!("sidetone — CWBridge audio sidetone\n");
+    const SIDETONE_VERSION: &str = env!("CARGO_PKG_VERSION");
+    const FIRMWARE_VERSION: &str = "1.5.0";
+    
+    println!("sidetone {} — CWBridge audio sidetone (for fw {})\n", SIDETONE_VERSION, FIRMWARE_VERSION);
     println!("  --freq HZ        tone frequency in Hz (default 700)");
     println!("  --vol PCT        volume 0-100 (default 50)");
     println!("  --dit KEY        dit key (default z)");
@@ -363,8 +385,10 @@ fn print_help() {
     println!("  --daemon              force non-interactive daemon mode");
     println!("  --no-device      don't look for a CWBridge device");
     println!("  --ignore-config  connect to device but ignore its settings");
+    println!("  --stealth-events use lock-free hidden HID keys (F13/F16)");
     println!();
-    println!("  Keys: a-z, 0-9, f1-f12, space, enter, tab, backspace, esc,");
+    println!("  Keys: a-z, 0-9, f1-f24, space, enter, tab, esc,");
+    println!("        space, enter, tab, backspace, esc,");
     println!("        delete, insert, home, end, pageup, pagedown, capslock,");
     println!("        up, down, left, right,  ` - = [ ] \\ ; ' , . /");
     println!("        kp0-kp9, kpenter, kp+ kp- kp* kp/ kpdel");
