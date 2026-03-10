@@ -322,13 +322,13 @@ jobs:
           for FILE in $FILES; do
             [ -f "$FILE" ] || continue
             NAME=$(basename "$FILE")
-            echo "$EXISTING" | python3 -c "
-import sys, json
-name = '$NAME'
-for a in json.load(sys.stdin):
-    if a.get('name') == name:
-        print(a['id'])
-" | while read AID; do
+              echo "$EXISTING" | python3 -c "
+              import sys, json
+              name = '$NAME'
+              for a in json.load(sys.stdin):
+                if a.get('name') == name:
+                  print(a['id'])
+              " | while read AID; do
               [ -n "$AID" ] || continue
               curl -sf -X DELETE -H "Authorization: token $TOKEN" \
                 "$API/repos/$REPO/releases/$RELEASE_ID/assets/$AID" > /dev/null
@@ -367,15 +367,15 @@ for a in json.load(sys.stdin):
             curl -sf -H "Authorization: token $TOKEN" \
               "$API/repos/$REPO/releases/$LATEST_ID/assets" \
             | python3 -c "
-import sys, json
-patterns = [p for p in '$PATTERN'.split('|') if p]
-for a in json.load(sys.stdin):
-    name = a.get('name', '')
-    if not any(name.startswith(p) for p in patterns):
-        url = a.get('browser_download_url')
-        if url:
-            print(name + '\t' + url)
-" | while IFS=$'\t' read NAME URL; do
+            import sys, json
+            patterns = [p for p in '$PATTERN'.split('|') if p]
+            for a in json.load(sys.stdin):
+              name = a.get('name', '')
+              if not any(name.startswith(p) for p in patterns):
+                url = a.get('browser_download_url')
+                if url:
+                  print(name + '\t' + url)
+            " | while IFS=$'\t' read NAME URL; do
               [ -n "$NAME" ] || continue
               curl -sfL "$URL" -o "dist/latest-keep/$NAME"
             done
