@@ -11,6 +11,7 @@ Components are versioned independently:
 
 | Web | Firmware | Sidetone | Config struct | Notes |
 |-----|----------|----------|---------------|-------|
+| 1.6.0 | 1.6.0 | 1.6.0 | v26-byte | Stable release of Morse decode updates and iambic decode fixes |
 | 1.6.0-alpha | 1.6.0-alpha.1 | 1.6.0-alpha | v26-byte | Firmware-only fix: Morse decode keeps consecutive dah elements in one character |
 | 1.6.0-alpha | 1.6.0-alpha | 1.6.0-alpha | v26-byte | Added Morse decode emulation mode (decoded text output) |
 | 1.5.0 | 1.5.0 | 1.5.0 | v26-byte | Unified stable release; aligned major.minor across components |
@@ -23,6 +24,25 @@ Components are versioned independently:
 | 1.2.0 | 1.2.0 | 1.2.0 | v26-byte | Initial KeyBridge release |
 
 ---
+
+## [fw 1.6.0] — 2026-03-11
+
+### Changed
+
+- Release stabilization from `1.6.0-alpha.1` to **1.6.0**
+
+## [web 1.6.0] — 2026-03-11
+
+### Changed
+
+- Release stabilization from `1.6.0-alpha` to **1.6.0**
+
+## [sidetone 1.6.0] — 2026-03-11
+
+### Changed
+
+- Release stabilization from `1.6.0-alpha` to **1.6.0**
+- Firmware compatibility label set to `1.6.0`
 
 ## [fw 1.6.0-alpha] — 2026-03-11
 
