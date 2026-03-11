@@ -2,7 +2,14 @@
 #include <math.h>
 
 namespace {
+// Core ISR work is always required: phase advance, amplitude envelope,
+// volume scaling, and a DAC write at the sample rate.
+//
+// The flags below gate optional quality refinements so the code makes a
+// clear distinction between the minimal synthesizer and later smoothing work.
 constexpr uint32_t SAMPLE_RATE_HZ = 24000;
+constexpr bool SIDETONE_USE_INTERPOLATION = true;
+constexpr bool SIDETONE_USE_OUTPUT_FILTER = true;
 constexpr uint8_t TABLE_BITS = 8;
 constexpr uint16_t TABLE_SIZE = 1U << TABLE_BITS;
 constexpr uint8_t PHASE_INDEX_SHIFT = 32U - TABLE_BITS;
@@ -257,28 +264,36 @@ extern "C" void TC5_Handler(void) {
     const uint32_t phase = g_phaseAcc + g_phaseInc;
     g_phaseAcc = phase;
     const uint16_t idx = static_cast<uint16_t>(phase >> PHASE_INDEX_SHIFT);
-    const uint16_t nextIdx = static_cast<uint16_t>((idx + 1U) & (TABLE_SIZE - 1U));
-    const uint16_t frac = static_cast<uint16_t>((phase >> PHASE_FRAC_SHIFT) & PHASE_FRAC_MASK);
+    int32_t sample = g_waveTable[idx];
 
-    const int32_t sampleA = g_waveTable[idx];
-    const int32_t sampleB = g_waveTable[nextIdx];
-    const int32_t sample = sampleA + (((sampleB - sampleA) * static_cast<int32_t>(frac)) >> PHASE_FRAC_BITS);
+    if constexpr (SIDETONE_USE_INTERPOLATION) {
+        const uint16_t nextIdx = static_cast<uint16_t>((idx + 1U) & (TABLE_SIZE - 1U));
+        const uint16_t frac = static_cast<uint16_t>((phase >> PHASE_FRAC_SHIFT) & PHASE_FRAC_MASK);
+        const int32_t sampleA = g_waveTable[idx];
+        const int32_t sampleB = g_waveTable[nextIdx];
+        sample = sampleA + (((sampleB - sampleA) * static_cast<int32_t>(frac)) >> PHASE_FRAC_BITS);
+    }
+
     const int32_t ampQ15 = (static_cast<int32_t>(envelope) * static_cast<int32_t>(g_volumeQ15)) >> 15;
     const int32_t scaled = DAC_MIDPOINT + ((sample * ampQ15) >> 15);
-    const int32_t targetQ8 = scaled << 8;
-
-    int32_t filteredQ8 = g_filteredSampleQ8;
-    filteredQ8 += (targetQ8 - filteredQ8) >> OUTPUT_FILTER_SHIFT;
-    g_filteredSampleQ8 = filteredQ8;
 
     uint16_t out = DAC_MIDPOINT;
-    const int32_t filtered = (filteredQ8 + 128) >> 8;
-    if (filtered < 0) {
+    int32_t output = scaled;
+
+    if constexpr (SIDETONE_USE_OUTPUT_FILTER) {
+        const int32_t targetQ8 = scaled << 8;
+        int32_t filteredQ8 = g_filteredSampleQ8;
+        filteredQ8 += (targetQ8 - filteredQ8) >> OUTPUT_FILTER_SHIFT;
+        g_filteredSampleQ8 = filteredQ8;
+        output = (filteredQ8 + 128) >> 8;
+    }
+
+    if (output < 0) {
         out = 0;
-    } else if (filtered > 1023) {
+    } else if (output > 1023) {
         out = 1023;
     } else {
-        out = static_cast<uint16_t>(filtered);
+        out = static_cast<uint16_t>(output);
     }
     writeDacSample(out);
 }

@@ -75,6 +75,12 @@ Important:
 - Only one channel is needed: use PAM8403 left input/output.
 - PAM8403 speaker output is bridge-tied load (BTL): never connect speaker terminals to GND.
 
+Implementation note:
+
+- The on-device sidetone sample generator runs in the TC5 timer interrupt.
+- Core ISR work is always present: oscillator phase step, envelope ramp, volume scaling, and DAC output.
+- Optional quality refinements are kept explicit in [src/AudioModule.cpp](src/AudioModule.cpp) as compile-time flags: wavetable interpolation and a light output smoothing filter.
+
 ## Getting Started
 
 ### Build and upload from source
