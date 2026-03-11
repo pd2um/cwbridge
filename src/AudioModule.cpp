@@ -3,12 +3,9 @@
 
 namespace {
 constexpr uint32_t SAMPLE_RATE_HZ = 24000;
-constexpr uint8_t TABLE_BITS = 8;
+constexpr uint8_t TABLE_BITS = 7;
 constexpr uint16_t TABLE_SIZE = 1U << TABLE_BITS;
 constexpr uint8_t PHASE_INDEX_SHIFT = 32U - TABLE_BITS;
-constexpr uint8_t PHASE_FRAC_BITS = 8;
-constexpr uint8_t PHASE_FRAC_SHIFT = PHASE_INDEX_SHIFT - PHASE_FRAC_BITS;
-constexpr uint32_t PHASE_FRAC_MASK = (1UL << PHASE_FRAC_BITS) - 1UL;
 constexpr uint16_t DAC_MIDPOINT = 512;
 constexpr int16_t WAVE_PEAK = 384;
 constexpr uint16_t ENVELOPE_MAX = 32767;
@@ -253,13 +250,8 @@ extern "C" void TC5_Handler(void) {
 
     const uint32_t phase = g_phaseAcc + g_phaseInc;
     g_phaseAcc = phase;
-    const uint16_t idx = static_cast<uint16_t>(phase >> PHASE_INDEX_SHIFT);
-    const uint16_t nextIdx = static_cast<uint16_t>((idx + 1U) & (TABLE_SIZE - 1U));
-    const uint16_t frac = static_cast<uint16_t>((phase >> PHASE_FRAC_SHIFT) & PHASE_FRAC_MASK);
-
-    const int32_t sampleA = g_waveTable[idx];
-    const int32_t sampleB = g_waveTable[nextIdx];
-    const int32_t sample = sampleA + (((sampleB - sampleA) * static_cast<int32_t>(frac)) >> PHASE_FRAC_BITS);
+    const uint8_t idx = static_cast<uint8_t>(phase >> PHASE_INDEX_SHIFT);
+    const int32_t sample = g_waveTable[idx];
     const int32_t ampQ15 = (static_cast<int32_t>(envelope) * static_cast<int32_t>(g_volumeQ15)) >> 15;
     const int32_t scaled = DAC_MIDPOINT + ((sample * ampQ15) >> 15);
 
