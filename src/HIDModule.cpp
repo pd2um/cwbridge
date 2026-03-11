@@ -42,10 +42,11 @@ HIDModule::HIDModule()
       _elementSent(false),
       _trackingLeft(true),
       _adaptedDit(0),
-    _debug(false),
-    _morseBuffer{0},
-    _morseLength(0),
-    _wordSpaceSent(false) {
+            _debug(false),
+            _morseBuffer{0},
+            _morseLength(0),
+            _wordSpaceSent(false),
+            _morsePressActive(false) {
 }
 
 bool HIDModule::begin(CWBridgeConfig* config) {
@@ -68,6 +69,7 @@ bool HIDModule::begin(CWBridgeConfig* config) {
     _morseLength     = 0;
     _morseBuffer[0]  = '\0';
     _wordSpaceSent   = false;
+    _morsePressActive = false;
     
     _enabled = true;
     return true;
@@ -76,7 +78,7 @@ bool HIDModule::begin(CWBridgeConfig* config) {
 void HIDModule::update() {
     if (!_enabled) return;
 
-    if (_config->emulationMode == EMULATION_MORSE_DECODE && _elementSent) {
+    if (_config->emulationMode == EMULATION_MORSE_DECODE && _elementSent && !_morsePressActive) {
         unsigned long gap = millis() - _lastElementTime;
         unsigned long refDit = currentMorseRefDit();
 
@@ -257,6 +259,17 @@ void HIDModule::handleMorseDecodeEvent(KeyEvent event) {
     bool isRelease = (event == EVENT_LEFT_RELEASE || event == EVENT_RIGHT_RELEASE);
 
     if (isPress) {
+        if (_elementSent) {
+            unsigned long gap = now - _lastElementTime;
+            if (_morseLength > 0 && gap > refDit * 3UL) {
+                flushMorseDecodeBuffer();
+            }
+            if (_morseLength == 0 && !_wordSpaceSent && gap > refDit * 7UL) {
+                emitDecodedSpace();
+            }
+        }
+
+        _morsePressActive = true;
         _pressStartTime = now;
         _trackingLeft = isLeft;
     }
@@ -294,6 +307,7 @@ void HIDModule::handleMorseDecodeEvent(KeyEvent event) {
         _lastElementTime = now;
         _elementSent = true;
         _wordSpaceSent = false;
+        _morsePressActive = false;
     }
 }
 
@@ -317,6 +331,7 @@ void HIDModule::onConfigUpdate(CWBridgeConfig* config) {
     _morseLength = 0;
     _morseBuffer[0] = '\0';
     _wordSpaceSent = false;
+    _morsePressActive = false;
     
     // Reinitialize if emulation mode changed
     // Note: In a full implementation, you'd need to track the previous mode

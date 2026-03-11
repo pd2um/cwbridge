@@ -52,6 +52,7 @@ private:
     char          _morseBuffer[8];   // current .- sequence being collected
     uint8_t       _morseLength;
     bool          _wordSpaceSent;
+    bool          _morsePressActive;
 };
 
 #endif // HID_MODULE_H
