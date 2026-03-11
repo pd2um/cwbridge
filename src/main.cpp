@@ -38,6 +38,21 @@ const int MAX_MODULES = 10;
 ModuleInterface* modules[MAX_MODULES];
 int moduleCount = 0;
 
+// Startup input guard: after flash/reset, ignore keying until paddles are
+// stably released to avoid boot-time false presses.
+static bool g_inputStartupGuardActive = true;
+static unsigned long g_bootStartMs = 0;
+static unsigned long g_releaseStableSinceMs = 0;
+static const unsigned long INPUT_STARTUP_GRACE_MS = 250;
+static const unsigned long INPUT_RELEASE_STABLE_MS = 30;
+
+static void rearmInputStartupGuard() {
+    g_bootStartMs = millis();
+    g_inputStartupGuardActive = true;
+    g_releaseStableSinceMs = 0;
+    audioModule.stopTone();
+}
+
 // Print a key code in human-readable <name> notation
 void printKeyName(char k) {
     uint8_t code = (uint8_t)k;
@@ -201,6 +216,14 @@ void updateModuleConfigs() {
         modules[i]->onConfigUpdate(&config);
     }
     iambicKeyer.onConfigUpdate(&config);
+}
+
+static void applyRuntimeConfig(bool rearmInputGuard) {
+    updateModuleConfigs();
+    inputHandler.updateConfig(&config);
+    if (rearmInputGuard) {
+        rearmInputStartupGuard();
+    }
 }
 
 // ============================================================================
@@ -367,8 +390,7 @@ void processSerialCommands() {
             
         } else if (cmd.equalsIgnoreCase("reset")) {
             config = DEFAULT_CONFIG;
-            updateModuleConfigs();
-            inputHandler.updateConfig(&config);
+            applyRuntimeConfig(true);
             Serial.println(F("Configuration reset to defaults."));
 
         } else if (cmd.equalsIgnoreCase("bootloader")) {
@@ -603,8 +625,10 @@ void processSerialCommands() {
                 
                 // Update all modules with new configuration
                 if (configChanged) {
-                    updateModuleConfigs();
-                    inputHandler.updateConfig(&config);
+                    const bool shouldRearmInputGuard = (param == "pin")
+                        || (param == "reverse")
+                        || (param == "mode");
+                    applyRuntimeConfig(shouldRearmInputGuard);
                 }
                 
             } else {
@@ -653,8 +677,7 @@ void processSerialCommands() {
                 String name = sub.substring(5);
                 name.trim();
                 if (configStorage.loadProfile(name.c_str(), &config)) {
-                    updateModuleConfigs();
-                    inputHandler.updateConfig(&config);
+                    applyRuntimeConfig(true);
                     Serial.print(F("\u2713 Profile loaded: "));
                     Serial.println(name);
                 } else {
@@ -694,8 +717,7 @@ void processSerialCommands() {
             CWBridgeConfig importedConfig;
             if (configStorage.importConfig(importStr, &importedConfig)) {
                 config = importedConfig;
-                updateModuleConfigs();
-                inputHandler.updateConfig(&config);
+                applyRuntimeConfig(true);
                 Serial.println(F("\u2713 Config imported successfully!"));
                 Serial.println(F("Type 'save' to persist it to flash."));
             } else {
@@ -718,6 +740,7 @@ void processSerialCommands() {
 void setup() {
     // Initialize serial communication for debugging and configuration
     Serial.begin(115200);
+    rearmInputStartupGuard();
     while (!Serial && millis() < 3000) {
         ; // Wait for serial port to connect (max 3 seconds)
     }
@@ -787,13 +810,39 @@ void loop() {
     // 1. Update input state (refreshes debounce; paddle reversal is applied here)
     KeyEvent rawEvent = inputHandler.update();
 
+    if (g_inputStartupGuardActive) {
+        unsigned long now = millis();
+        bool anyPressed = inputHandler.isLeftPressed() || inputHandler.isRightPressed();
+
+        if (now - g_bootStartMs < INPUT_STARTUP_GRACE_MS) {
+            rawEvent = EVENT_NONE;
+            g_releaseStableSinceMs = 0;
+            audioModule.stopTone();
+        } else {
+            if (anyPressed) {
+                rawEvent = EVENT_NONE;
+                g_releaseStableSinceMs = 0;
+                audioModule.stopTone();
+            } else {
+                if (g_releaseStableSinceMs == 0) {
+                    g_releaseStableSinceMs = now;
+                } else if (now - g_releaseStableSinceMs >= INPUT_RELEASE_STABLE_MS) {
+                    g_inputStartupGuardActive = false;
+                    rawEvent = EVENT_NONE;
+                }
+            }
+        }
+    }
+
     // 2. Route to straight key or iambic keyer
     if (config.keyMode == MODE_STRAIGHT_KEY) {
         // Pass-through: contact closure → keypress, release → key up
         if (rawEvent != EVENT_NONE) broadcastEvent(rawEvent);
     } else {
         // Iambic keyer drives timing; it reads paddle states from inputHandler
-        iambicKeyer.update();
+        if (!g_inputStartupGuardActive) {
+            iambicKeyer.update();
+        }
     }
 
     // 3. Update all modules

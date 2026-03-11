@@ -232,6 +232,14 @@ uint8_t AudioModule::clampVolume(uint8_t volume) {
 }
 
 extern "C" void TC5_Handler(void) {
+    // Minimal ISR path:
+    // 1. advance the oscillator phase
+    // 2. apply envelope and volume
+    // 3. write one sample to the DAC
+    //
+    // Optional quality stages:
+    // - SIDETONE_USE_INTERPOLATION: smoother wavetable lookup
+    // - SIDETONE_USE_OUTPUT_FILTER: light one-pole output smoothing
     if (TC5->COUNT16.INTFLAG.bit.MC0 == 0) {
         return;
     }
