@@ -200,7 +200,7 @@ struct CWBridgeConfig {
     
     // Audio
     bool sidetoneEnabled;
-    uint16_t sidetoneFrequency;   // 400-1000 Hz (default 600)
+    uint16_t sidetoneFrequency;   // 400-1000 Hz (default 550)
     uint8_t sidetoneVolume;       // 0-100% (default 50)
     
     // LED

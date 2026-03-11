@@ -96,7 +96,7 @@ const CWBridgeConfig DEFAULT_CONFIG = {
     .modifierKeys = 0,
     
     .sidetoneEnabled = true,
-    .sidetoneFrequency = 700,
+    .sidetoneFrequency = 550,
     .sidetoneVolume = 50,
     
     .ledEnabled = true,

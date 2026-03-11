@@ -205,7 +205,7 @@ The desktop companion in `sidetone/` is optional.
 **Frequency (set freq):**
 
 - Runtime range: 500-900 Hz
-- Default: 700 Hz
+- Default: 550 Hz
 - Common: 600-800 Hz for morse sidetone
 
 **Volume (set volume):**
@@ -244,7 +244,7 @@ const CWBridgeConfig DEFAULT_CONFIG = {
     .modifierKeys = 0,
     
     .sidetoneEnabled = true,
-    .sidetoneFrequency = 700,
+    .sidetoneFrequency = 550,
     .sidetoneVolume = 50,
     
     .ledEnabled = true,

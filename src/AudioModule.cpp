@@ -3,11 +3,15 @@
 
 namespace {
 constexpr uint32_t SAMPLE_RATE_HZ = 24000;
-constexpr uint8_t TABLE_BITS = 7;
+constexpr uint8_t TABLE_BITS = 8;
 constexpr uint16_t TABLE_SIZE = 1U << TABLE_BITS;
 constexpr uint8_t PHASE_INDEX_SHIFT = 32U - TABLE_BITS;
+constexpr uint8_t PHASE_FRAC_BITS = 8;
+constexpr uint8_t PHASE_FRAC_SHIFT = PHASE_INDEX_SHIFT - PHASE_FRAC_BITS;
+constexpr uint32_t PHASE_FRAC_MASK = (1UL << PHASE_FRAC_BITS) - 1UL;
 constexpr uint16_t DAC_MIDPOINT = 512;
-constexpr int16_t WAVE_PEAK = 384;
+constexpr int16_t WAVE_PEAK = 256;
+constexpr uint8_t OUTPUT_FILTER_SHIFT = 2;
 constexpr uint16_t ENVELOPE_MAX = 32767;
 constexpr uint8_t ENVELOPE_RAMP_MS = 4;
 constexpr uint16_t ENVELOPE_STEP =
@@ -19,6 +23,7 @@ volatile uint32_t g_phaseInc = 0;
 volatile uint16_t g_envelope = 0;
 volatile uint16_t g_envelopeTarget = 0;
 volatile uint16_t g_volumeQ15 = 0;
+volatile int32_t g_filteredSampleQ8 = static_cast<int32_t>(DAC_MIDPOINT) << 8;
 volatile bool g_outputEnabled = false;
 bool g_waveTableReady = false;
 
@@ -40,7 +45,7 @@ extern "C" void TC5_Handler(void);
 AudioModule::AudioModule() 
     : _toneActive(false),
       _timerRunning(false),
-      _currentFrequency(700),
+    _currentFrequency(550),
       _currentVolume(50),
       _dacPin(A0) {
 }
@@ -200,7 +205,7 @@ void AudioModule::stopSampleTimer() {
 
 void AudioModule::updateSynthesisState() {
     const uint32_t phaseInc = static_cast<uint32_t>((static_cast<uint64_t>(_currentFrequency) << 32) / SAMPLE_RATE_HZ);
-    const uint16_t volumeQ15 = static_cast<uint16_t>((static_cast<uint32_t>(_currentVolume) * ENVELOPE_MAX) / 100U);
+    const uint16_t volumeQ15 = static_cast<uint16_t>((static_cast<uint32_t>(_currentVolume) * (ENVELOPE_MAX * 3U / 4U)) / 100U);
 
     noInterrupts();
     g_phaseInc = phaseInc;
@@ -239,6 +244,7 @@ extern "C" void TC5_Handler(void) {
     g_envelope = envelope;
     if ((envelope == 0) && (target == 0)) {
         g_outputEnabled = false;
+        g_filteredSampleQ8 = static_cast<int32_t>(DAC_MIDPOINT) << 8;
         writeDacSample(DAC_MIDPOINT);
         return;
     }
@@ -250,18 +256,29 @@ extern "C" void TC5_Handler(void) {
 
     const uint32_t phase = g_phaseAcc + g_phaseInc;
     g_phaseAcc = phase;
-    const uint8_t idx = static_cast<uint8_t>(phase >> PHASE_INDEX_SHIFT);
-    const int32_t sample = g_waveTable[idx];
+    const uint16_t idx = static_cast<uint16_t>(phase >> PHASE_INDEX_SHIFT);
+    const uint16_t nextIdx = static_cast<uint16_t>((idx + 1U) & (TABLE_SIZE - 1U));
+    const uint16_t frac = static_cast<uint16_t>((phase >> PHASE_FRAC_SHIFT) & PHASE_FRAC_MASK);
+
+    const int32_t sampleA = g_waveTable[idx];
+    const int32_t sampleB = g_waveTable[nextIdx];
+    const int32_t sample = sampleA + (((sampleB - sampleA) * static_cast<int32_t>(frac)) >> PHASE_FRAC_BITS);
     const int32_t ampQ15 = (static_cast<int32_t>(envelope) * static_cast<int32_t>(g_volumeQ15)) >> 15;
     const int32_t scaled = DAC_MIDPOINT + ((sample * ampQ15) >> 15);
+    const int32_t targetQ8 = scaled << 8;
+
+    int32_t filteredQ8 = g_filteredSampleQ8;
+    filteredQ8 += (targetQ8 - filteredQ8) >> OUTPUT_FILTER_SHIFT;
+    g_filteredSampleQ8 = filteredQ8;
 
     uint16_t out = DAC_MIDPOINT;
-    if (scaled < 0) {
+    const int32_t filtered = (filteredQ8 + 128) >> 8;
+    if (filtered < 0) {
         out = 0;
-    } else if (scaled > 1023) {
+    } else if (filtered > 1023) {
         out = 1023;
     } else {
-        out = static_cast<uint16_t>(scaled);
+        out = static_cast<uint16_t>(filtered);
     }
     writeDacSample(out);
 }
