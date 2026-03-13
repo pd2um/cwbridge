@@ -301,11 +301,12 @@ jobs:
           if [ -n "$REL" ]; then
             RELEASE_ID=$(echo "$REL" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
           else
+            case "$VERSION" in *alpha*|*beta*|*rc*) PRERELEASE="true" ;; *) PRERELEASE="false" ;; esac
             RELEASE_ID=$(curl -sf -X POST \
               -H "Authorization: token $TOKEN" \
               -H "Content-Type: application/json" \
               "$API/repos/$REPO/releases" \
-              -d "{\"tag_name\":\"$TAG\",\"name\":\"$TITLE\",\"body\":\"Release $TITLE\"}" \
+              -d "{\"tag_name\":\"$TAG\",\"name\":\"$TITLE\",\"body\":\"Release $TITLE\",\"prerelease\":$PRERELEASE}" \
               | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
           fi
 
