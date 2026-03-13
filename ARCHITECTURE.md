@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**CWBridge** is a USB HID interface for morse keys and iambic paddles, running on the Seeeduino XIAO SAMD21. Paddle presses are translated to keyboard, mouse, or morse text events and sent to the host over USB.
+**CWBridge** is a USB HID interface for morse keys and iambic paddles, running on the Seeeduino XIAO SAMD21. Paddle presses are translated to keyboard, mouse, morse text, or decoded text events and sent to the host over USB.
 
 ## Hardware Platform
 
@@ -27,16 +27,10 @@
 - **Pin 2**: Right paddle / Dah (default; configurable at runtime)
 - **Ground**: Common ground
 
-#### Optional Connections (Future Expansion)
+#### Optional Connections
 
-- **Pin 8**: Extra button 1 (mode switch)
-- **Pin 9**: Extra button 2 (function key)
-- **Pin 10**: Extra button 3 (macro trigger)
-- **A0-A3**: Analog inputs for:
-  - Rotary encoder
-  - Potentiometer (speed/volume/pitch control)
-  - Audio input for decoder
-- **PWM pins**: Audio sidetone output
+- **A0 / DAC0**: On-device sidetone output (DAC → RC filter → PAM8403 amplifier)
+- **Pins 3–10**: Available for future expansion (mode buttons, etc.)
 
 ### Connector Types
 
@@ -62,8 +56,6 @@
 #### Mouse Emulation
 
 - Left/right button clicks
-- Middle button support
-- Optional: Mouse movement patterns
 - Configurable button mapping
 
 #### Gamepad/Joystick Emulation (Future)
@@ -77,6 +69,13 @@
 - Letter spacing (gap > 2× dit): inserts a space
 - Word spacing (gap > 5× dit): inserts ` / `
 - Useful for logging, QSO recording, or CW practice software that accepts text input
+
+#### Morse Decode Emulation
+
+- Decodes Morse timing from the paddle and types translated text characters
+- Inactivity-based letter/word boundary detection (no manual space needed)
+- Output is plain text: direct input for any text field or terminal
+- Useful for CW practice feedback, live transcription, or accessibility
 
 ### 2. Morse Key Modes
 
@@ -106,26 +105,18 @@
 - WPM (Words Per Minute) setting: 5-60 WPM
 - Adjustable via:
   - Web configurator
-  - Potentiometer (analog input)
   - Serial commands
 - Real-time speed adjustment
 
 #### Timing
 
-- Configurable dit/dah ratio (default 1:3)
-- Character spacing
-- Word spacing
-- Farnsworth spacing support for training
+- Standard PARIS timing: dit duration = 1200 / WPM ms
+- Letter and word spacing use standard ITU ratios (3× and 7× dit)
 
-#### Memory Keyer
+#### Memory Keyer *(planned)*
 
-- Store up to 4-8 message buffers
-- Typical uses:
-  - CQ calls
-  - Contest exchanges
-  - Frequent phrases
-  - Callsign
-- Trigger via button or paddle sequence
+- Store and replay pre-recorded messages (CQ calls, contest exchanges, etc.)
+- Not yet implemented
 
 ### 4. Audio Feedback
 
@@ -148,19 +139,15 @@
 
 #### LED Indicators
 
-- **Built-in LED** or external RGB LED
+- **Built-in user LED** (yellow/orange, LED_BUILTIN / PA17)
 - Status indicators:
-  - **Idle**: Slow pulse or off
-  - **Active**: Blinks with morse rhythm
-  - **Config Mode**: Amber/yellow
-  - **Error**: Red flash
-  - **Connected**: Green
+  - **Idle**: Slow breathing pulse
+  - **Active**: Blinks with each morse element
   
 #### LED Patterns
 
-- Morse rhythm visualization
-- Speed indicator (color/brightness)
-- Mode indicator
+- Morse rhythm visualisation (element blink)
+- Idle breathing pattern
 
 ### 6. Configuration System
 
@@ -175,8 +162,8 @@
 ```cpp
 struct CWBridgeConfig {
     // Pin assignments (configurable at runtime)
-    uint8_t pinLeftPaddle;        // GPIO pin for left paddle / straight key (default 6)
-    uint8_t pinRightPaddle;       // GPIO pin for right paddle (default 7)
+    uint8_t pinLeftPaddle;        // GPIO pin for left paddle / straight key (default 1)
+    uint8_t pinRightPaddle;       // GPIO pin for right paddle (default 2)
 
     // Key Configuration
     uint8_t keyMode;              // Straight, Iambic A/B, Ultimatic, Bug
@@ -190,7 +177,7 @@ struct CWBridgeConfig {
     uint8_t debounceMs;           // Debounce time (default 5 ms)
     
     // Emulation
-    uint8_t emulationMode;        // 0=Keyboard, 1=Mouse, 2=Gamepad, 3=Morse text
+    uint8_t emulationMode;        // 0=Keyboard, 1=Mouse, 2=Gamepad, 3=Morse text, 4=Morse decode
     char leftPaddleKey;           // Key code for left paddle / dit (default 'z')
     char rightPaddleKey;          // Key code for right paddle / dah (default 'x')
     uint8_t modifierKeys;         // Ctrl, Alt, Shift flags (bitmap)
@@ -209,9 +196,12 @@ struct CWBridgeConfig {
     bool tuneMode;                // Hold for continuous tone
 
     // Module enable flags
-    bool audioModuleEnabled;      // default false
+    bool audioModuleEnabled;      // default true
     bool ledModuleEnabled;        // default true
     bool serialModuleEnabled;     // default true
+
+    // Morse options
+    bool morseAdaptive;           // Auto-adapt dit timing from measured keypresses
 };
 ```
 
@@ -237,9 +227,7 @@ struct CWBridgeConfig {
 
 ##### Hardware Configuration
 
-- Potentiometer for speed adjustment
-- Button combinations for mode switching
-- Optional: Rotary encoder with button
+- Button combinations for mode switching (planned)
 
 ### 7. Operating Modes
 
@@ -264,17 +252,21 @@ struct CWBridgeConfig {
 - Timing visualization
 - Diagnostic information
 
-#### Beacon Mode (Future)
+#### Morse Decode Mode
 
-- Automatic message transmission
-- Configurable interval
-- Useful for testing or CW beacon stations
+- Decodes paddle Morse timing to text in real time (`set emulation d`)
+- Inactivity timing determines letter and word boundaries
+- Outputs plain text characters via USB HID keyboard
 
-#### Decoder Mode (Future)
+#### Beacon Mode *(planned)*
 
-- Listen to morse via audio input
-- Convert to text
-- Display via serial or web interface
+- Automatic message transmission at configurable intervals
+- Not yet implemented
+
+#### Audio-Input Decoder *(planned)*
+
+- Decode Morse from audio input (microphone/line-in) to text
+- Not yet implemented
 
 ### 8. Training Features (Future Expansion)
 
@@ -309,15 +301,20 @@ The code is structured as follows:
 cwbridge/
 ├── include/
 │   ├── Config.h              # Configuration structures and constants
+│   ├── Version.h             # Firmware version string (CWBRIDGE_VERSION)
 │   ├── ModuleInterface.h     # Base interface for all modules
 │   ├── InputHandler.h        # Paddle/key detection
-│   ├── HIDModule.h           # USB HID emulation (done)
-│   ├── AudioModule.h         # Audio feedback module (done)
-│   └── LEDModule.h           # LED feedback module (done)
+│   ├── IambicKeyer.h         # Iambic keyer state machine
+│   ├── ConfigStorage.h       # Flash storage and profile management
+│   ├── HIDModule.h           # USB HID emulation
+│   ├── AudioModule.h         # DAC/DDS sidetone
+│   └── LEDModule.h           # LED feedback
 ├── src/
 │   ├── main.cpp              # Main program with module manager
 │   ├── InputHandler.cpp      # Input detection implementation
-│   ├── HIDModule.cpp         # HID emulation implementation (done)
+│   ├── IambicKeyer.cpp       # Iambic keyer implementation
+│   ├── ConfigStorage.cpp     # Flash storage implementation
+│   ├── HIDModule.cpp         # HID emulation implementation
 │   ├── AudioModule.cpp       # Audio module (DAC/DDS, TC5 ISR)
 │   └── LEDModule.cpp         # LED module (element blink + idle breathing)
 └── platformio.ini            # Build configuration
@@ -332,7 +329,7 @@ The following diagram shows the complete system architecture with the module man
 graph TB
     subgraph MainApp["main.cpp - Module Manager"]
         Setup["setup()<br/>- Initialize configuration<br/>- Register modules<br/>- Initialize InputHandler<br/>- Call module.begin()"]
-        Loop["loop()<br/>1. event = inputHandler.update()<br/>2. broadcastEvent(event)<br/>3. updateModules()<br/>4. processSerialCommands()"]
+        Loop["loop()<br/>1. event = inputHandler.update()<br/>2. if straight key: broadcastEvent(event)<br/>   else: iambicKeyer.update()<br/>3. updateModules()<br/>4. processSerialCommands()<br/>5. delay(1 ms)"]
         Setup --> Loop
     end
     
@@ -354,7 +351,7 @@ graph TB
     subgraph Modules["Modules"]
         HID["HID Module (done)"]
         LED["LED Module (done)"]
-        Audio["Audio Module (partial)"]
+        Audio["Audio Module (done)"]
         Future["Future Module (planned)"]
     end
     
@@ -365,15 +362,12 @@ graph TB
     end
     
     style HID fill:#90EE90
-    style LED fill:#FFE4B5
-    style Audio fill:#FFE4B5
+    style LED fill:#90EE90
+    style Audio fill:#90EE90
     style Future fill:#E0E0E0
 ```
 
-**Status legend:** [done] = working · [partial] = structure ready, not yet functional · [planned] = not yet started
-
-- [partial] — structure ready, not yet functional
-- [planned] — not yet started
+**Status:** [done] = working · [planned] = not yet implemented
 
 ### Module Interface Architecture
 
@@ -383,8 +377,6 @@ All modules implement a common interface:
 classDiagram
     class ModuleInterface {
         <<abstract>>
-        #bool _enabled
-        #CWBridgeConfig* _config
         +begin(config)* bool
         +update()* void
         +handleEvent(KeyEvent)* void
@@ -393,64 +385,14 @@ classDiagram
         +isEnabled() bool
         +getName()* const char*
     }
-    
-    class HIDModule {
-        -bool _leftKeyPressed
-        -bool _rightKeyPressed
-        -unsigned long _lastEventTime
-        +begin(config) bool
-        +update() void
-        +handleEvent(KeyEvent) void
-        +onConfigUpdate(config) void
-        +getName() const char*
-        -handleKeyboardEvent(event) void
-        -handleMouseEvent(event) void
-        -pressKey(char) void
-        -releaseKey(char) void
-    }
-    
-    class AudioModule {
-        -bool _toneActive
-        -uint16_t _currentFrequency
-        -uint8_t _currentVolume
-        -uint8_t _pwmPin
-        +begin(config) bool
-        +update() void
-        +handleEvent(KeyEvent) void
-        +onConfigUpdate(config) void
-        +getName() const char*
-        +startTone() void
-        +stopTone() void
-        +setFrequency(freq) void
-        +setVolume(vol) void
-        -initPWM() void
-        -updatePWM() void
-    }
-    
-    class LEDModule {
-        -LEDPattern _currentPattern
-        -uint8_t _brightness
-        -bool _ledState
-        -unsigned long _lastUpdate
-        +begin(config) bool
-        +update() void
-        +handleEvent(KeyEvent) void
-        +onConfigUpdate(config) void
-        +getName() const char*
-        +setPattern(pattern) void
-        +setBrightness(brightness) void
-        +setColor(r, g, b) void
-        -updatePattern() void
-        -setLEDState(bool) void
-    }
-    
+
     ModuleInterface <|-- HIDModule : implements
     ModuleInterface <|-- AudioModule : implements
     ModuleInterface <|-- LEDModule : implements
-    
-    note for HIDModule "Fully implemented\nKeyboard & Mouse emulation"
-    note for AudioModule "Skeleton - ready for PWM sidetone"
-    note for LEDModule "Done - element blink + idle breathing"
+
+    note for HIDModule "Keyboard, Mouse, Morse text,\nMorse decode emulation"
+    note for AudioModule "DAC/DDS sidetone (TC5 ISR,\n24 kHz, sine wavetable)"
+    note for LEDModule "Element blink + idle breathing"
 ```
 
 ### Event Flow
@@ -536,11 +478,11 @@ flowchart LR
     
     HID -->|Key Press| USB[USB HID<br/>Interface]
     LED -->|Control| LEDOUT[LED Output]
-    AUD -->|PWM| SPKR[Speaker/Piezo]
+    AUD -->|DAC| SPKR[Speaker/PAM8403]
     
     style HID fill:#90EE90
-    style LED fill:#FFE4B5
-    style AUD fill:#FFE4B5
+    style LED fill:#90EE90
+    style AUD fill:#90EE90
     style USB fill:#87CEEB
 ```
 
@@ -658,7 +600,7 @@ flowchart TD
 #### Web Configurator (status section)
 
 - `web/index.html` — open directly in Chrome/Edge, no server needed
-- Reads all settings in one `export` round-trip (24-byte Base64url+CRC16 string)
+- Reads all settings in one `export` round-trip (KB1 string: 2 version bytes + 26 config bytes, Base64url-encoded)
 - Writes all settings in one `import KB1:…` + `save` round-trip
 - Tabs: Overview, Keys, Timing, Hardware, Audio, LED, Profiles, Transfer
 
@@ -667,7 +609,7 @@ flowchart TD
 - Event broadcasting to all modules
 - Configuration propagation
 - Module registration system
-- Serial command interface (30+ commands: status, help, info, reset, save, erase, export, import, set ..., profile ...)
+- Serial command interface (status, help, info, version, versiondetail, reset, save, erase, export, import, getconfig, bootloader, adapteddit, debug, set …, profile …)
 
 #### Configuration System
 
@@ -676,45 +618,55 @@ flowchart TD
 - Module enable/disable flags
 - Parameter management for all modules
 
-### Partial Implementation
+#### IambicKeyer
+
+`IambicKeyer` is a standalone class (not a `ModuleInterface` subclass) that runs the keyer state machine. It is initialized in `setup()` with pointers to `InputHandler`, `CWBridgeConfig`, and a `broadcastEvent` callback. In `loop()`, `iambicKeyer.update()` is called for all non-straight-key modes; it reads paddle state via `InputHandler`, runs the mode-specific timing algorithm, and calls `broadcastEvent()` directly.
+
+Modes: Iambic A, Iambic B, Ultimatic, Bug.
+
+#### HID Module
+
+- Keyboard emulation with configurable key mapping (all modes)
+- Mouse emulation (left/right button clicks)
+- Morse text emulation: types ITU dot-dash notation via keyboard HID
+- Morse decode emulation: decodes paddle timing to text characters
+- Modifier key support (Ctrl, Alt, Shift, GUI)
+- Adaptive dit timing for Morse text/decode modes
+- Runtime enable/disable
 
 #### Audio Module
 
-- Module structure complete
-- Event handling prepared
-- PWM initialization stubs ready
-- Frequency and volume control methods defined
-- Ready for `tone()` or timer-based PWM implementation
+- DAC-based DDS sidetone (TC5 hardware timer interrupt at 24 kHz sample rate)
+- 64-entry sine wavetable with optional linear interpolation
+- 4 ms linear amplitude envelope (click suppression on start/stop)
+- Q15 volume scaling; runtime frequency (400–1000 Hz accepted, AudioModule clamps to 500–900 Hz) and volume (0–100%) control
+- Output on A0/DAC0 → RC filter → PAM8403 amplifier → 8 Ω BTL speaker
+- Runtime enable/disable; auto power-down when envelope reaches zero
 
 #### LED Module
 
-- Module structure complete
-- Pattern system defined (idle, active, error, config)
-- Event handling prepared
-- Brightness control methods defined
-- Ready for PWM dimming and pattern implementation
+- Element blink on each dit/dah event
+- Idle breathing pattern
+- Runtime enable/disable
 
 ### Planned Features
 
 - **Memory Keyer**: Message storage and playback
 - **Training Modes**: Koch method, random groups
-- **Morse Decoder**: Audio input to text conversion
+- **Audio-Input Decoder**: Decode Morse from audio/microphone to text (distinct from the implemented paddle-based Morse decode emulation)
 - **Additional Buttons**: Mode switching, macro triggers
-- **Potentiometer Input**: Speed/volume/pitch adjustment
 
 ### Timing Constraints
 
 #### Critical Timing (Interrupt-driven)
 
-- Key input sampling: 1ms intervals
-- Debounce: 5-10ms
-- Dit timing at 60 WPM: ~20ms
+- Audio sample output: TC5 ISR at 24 kHz
 
-#### Non-Critical (Main loop)
+#### Main Loop (~1 ms polling)
 
-- LED updates: 20-50ms
-- Serial communication: As needed
-- Configuration saves: On-demand
+- Key input polling: ~1 ms (main loop + `delay(1)`)
+- Debounce window: 5–50 ms (configurable)
+- Dit timing at 60 WPM: ~20 ms
 
 ## Communication Protocols
 
@@ -753,22 +705,20 @@ flowchart TD
 | Command | Parameters | Description | Example |
 |---------|-----------|-------------|---------|
 | `set mode` | 0-4 | Key mode (0=Straight, 1=Iambic A, 2=Iambic B, 3=Ultimatic, 4=Bug) | `set mode 2` |
-| `set emulation` | k\|m | Emulation mode (k=Keyboard, m=Mouse) | `set emulation k` |
+| `set emulation` | k\|m\|t\|d | Emulation mode (k=Keyboard, m=Mouse, t=Morse text, d=Morse decode) | `set emulation k` |
 | `set key` | char/`space` | Straight key (sets both paddles) | `set key z` |
 | `set leftkey` | char/`space` | Left paddle key mapping | `set leftkey a` |
 | `set rightkey` | char/`space` | Right paddle key mapping | `set rightkey s` |
 | `set wpm` | 5-60 | Words per minute | `set wpm 25` |
 | `set debounce` | 1-50 | Debounce time in milliseconds | `set debounce 10` |
 | `set reverse` | 0\|1 | Reverse paddle mapping | `set reverse 1` |
-| `set audio` | 0\|1 | Enable/disable audio module | `set audio 1` |
-| `set freq` | 500-900 | Audio frequency in Hz | `set freq 700` |
+| `set audio` | 0\|1 | Enable/disable audio module and sidetone | `set audio 1` |
+| `set freq` | 400-1000 | Audio frequency in Hz (AudioModule clamps to 500–900 Hz) | `set freq 700` |
 | `set volume` | 0-100 | Audio volume percentage | `set volume 80` |
 | `set led` | 0\|1 | Enable/disable LED module | `set led 1` |
-| `set sidetone` | 0\|1 | Enable/disable sidetone | `set sidetone 1` |
-| `set audiomodule` | 0\|1 | Enable/disable audio module | `set audiomodule 1` |
-| `set ledmodule` | 0\|1 | Enable/disable LED module | `set ledmodule 1` |
-| `set pin left` | 0-10 | Left paddle GPIO pin | `set pin left 6` |
-| `set pin right` | 0-10 | Right paddle GPIO pin | `set pin right 7` |
+| `set stealth` | 0\|1 | Use F13/F16 as event keys (no side effects on host) | `set stealth 1` |
+| `set pin left` | 0-10 | Left paddle GPIO pin | `set pin left 1` |
+| `set pin right` | 0-10 | Right paddle GPIO pin | `set pin right 2` |
 | `set pin swap` | — | Swap left and right paddle pins | `set pin swap` |
 
 #### Profile Commands
@@ -786,6 +736,7 @@ flowchart TD
 |---------|-------------|
 | `export` | Emit current config as `KB1:<base64url>:<crc16>` string |
 | `import KB1:…` | Load config from a `KB1:` string and apply it (verifies CRC) |
+| `getconfig` | Machine-readable export used by the web configurator |
 
 #### Information Commands
 
@@ -794,6 +745,10 @@ flowchart TD
 | `status` | Show complete configuration | Detailed status |
 | `help` | Show available commands | Command list |
 | `info` | Show device information | Hardware info |
+| `version` | Machine-readable firmware version | `VERSION:M.m.p` |
+| `versiondetail` | Full version string incl. pre-release suffix | `VERSIONDETAIL:…` |
+| `adapteddit` | Current adaptive dit estimate (Morse text/decode mode) | `ADAPTEDDIT:<ms>` |
+| `debug` | Toggle Morse timing diagnostics on serial | on/off |
 
 #### System Commands
 
@@ -802,6 +757,7 @@ flowchart TD
 | `reset` | Reset to default configuration |
 | `save` | Save configuration to flash |
 | `erase` | Erase saved configuration from flash |
+| `bootloader` | Restart into UF2/DFU bootloader |
 
 #### Example Session
 
@@ -810,7 +766,7 @@ flowchart TD
 === CWBridge Commands ===
 Configuration:
   set mode <0-4>       - Key mode
-  set emulation <k|m>  - Emulation
+  set emulation <k|m|t|d>  - Emulation
   ...
 
 > set leftkey z
@@ -855,19 +811,19 @@ export
 Device responds with a single line:
 
 ```text
-KB1:<32-char Base64url>:<4-char CRC16-CCITT hex>
+KB1:<38-char Base64url>:<4-char CRC16-CCITT hex>
 ```
 
-This encodes all 24 bytes of `CWBridgeConfig` in Base64url (URL-safe, no padding). The browser decodes the bytes with a `DataView` and populates every form field in one shot.
+The payload is 28 bytes: 2 version bytes (major/minor/patch + pre-release flag) followed by 26 bytes of `CWBridgeConfig`, encoded as URL-safe Base64 without padding. The browser decodes the bytes with a `DataView` and populates every form field in one shot.
 
 #### Import (browser → device)
 
 ```text
-import KB1:<32-char Base64url>:<4-char CRC16-CCITT hex>
+import KB1:<38-char Base64url>:<4-char CRC16-CCITT hex>
 save
 ```
 
-The browser encodes the form values back into the same 24-byte layout, computes the CRC16, and sends the `import` command. The device verifies the CRC before applying. A `save` command follows to persist to flash.
+The browser encodes the form values back into the same 28-byte layout, computes the CRC16, and sends the `import` command. The device verifies the CRC before applying. A `save` command follows to persist to flash.
 
 ## Power Considerations
 
@@ -922,7 +878,7 @@ The browser encodes the form values back into the same 24-byte layout, computes 
 
 ### Phase 5: Future Expansion
 
-- [ ] Morse decoder
+- [ ] Audio-input Morse decoder (mic/line-in → text)
 - [ ] Beacon mode
 - [ ] Contest logger integration
 - [ ] Wireless connectivity (if using XIAO with WiFi/BLE variant)

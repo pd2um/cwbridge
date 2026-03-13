@@ -268,7 +268,7 @@ void ConfigStorage::listProfiles(Stream& out) {
 // Payload layout (26 bytes, then base64url-encoded):
 //   byte 0:  (major & 0xF) << 4 | (minor & 0xF)
 //   byte 1:  bit7 = pre-release flag  |  bits6-0 = patch (0-127)
-//   bytes 2-25: CWBridgeConfig (24 bytes)
+//   bytes 2-27: CWBridgeConfig (26 bytes)
 // CRC16-CCITT over all 26 bytes.
 // Pre-release builds (CWBRIDGE_VERSION contains '-') set bit7; they are
 // not guaranteed to be compatible across builds.
