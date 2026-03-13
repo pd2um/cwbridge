@@ -43,12 +43,11 @@
 #### Keyboard Emulation
 
 - Single key press emulation
-- Key combinations (Ctrl, Alt, Shift, etc.)
 - Configurable key mapping per paddle/key
 - Support for:
-  - Standard ASCII characters
-  - Function keys (F1-F24)
-  - Modifier keys (Ctrl, Alt, Shift, GUI)
+  - Standard ASCII characters, function keys (F1-F24)
+  - Modifier keys as standalone key codes (`<ctrl>`, `<alt>`, `<shift>`, `<gui>`)
+  - Modifier combinations (e.g. Ctrl+A): `modifierKeys` bitmap in config, settable via web configurator or KB1 import (no serial command)
 
 #### Mouse Emulation
 
