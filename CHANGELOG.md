@@ -11,6 +11,7 @@ Components are versioned independently:
 
 | Web | Firmware | Sidetone | Config struct | Notes |
 |-----|----------|----------|---------------|-------|
+| 1.6.1 | 1.6.1 | 1.6.1 | v26-byte | Documentation overhaul: ARCHITECTURE.md accuracy pass, CI pre-release fix |
 | 1.6.0 | 1.6.0 | 1.6.0 | v26-byte | Documentation fix: removed incorrect hardware note, corrected pin defaults and audio implementation details |
 | 1.6.0 | 1.6.0 | 1.6.0 | v26-byte | Stable release of Morse decode updates and iambic decode fixes |
 | 1.6.0-alpha | 1.6.0-alpha.1 | 1.6.0-alpha | v26-byte | Firmware-only fix: Morse decode keeps consecutive dah elements in one character |
@@ -23,6 +24,20 @@ Components are versioned independently:
 | 1.4.0 | ≥ 1.3.0 | ≥ 1.4.0 | v26-byte | Presets, PWA, responsive, CI overhaul; sidetone auto-config |
 | 1.3.0 | 1.3.0 | 1.3.0 | v26-byte | CWBridge rename — all components in sync |
 | 1.2.0 | 1.2.0 | 1.2.0 | v26-byte | Initial KeyBridge release |
+
+---
+
+## [fw 1.6.1 / web 1.6.1 / sidetone 1.6.1] — 2026-03-13
+
+### Fixed
+
+- **ARCHITECTURE.md**: comprehensive accuracy overhaul — removed non-existent features
+  (Configuration Mode, Test Mode, Farnsworth spacing, phantom serial commands), corrected
+  command table (added 7 missing commands, removed 3 non-existent ones), fixed export
+  format (28 bytes / 38-char Base64url), fixed KB1 payload comment in ConfigStorage.cpp,
+  simplified class/lifecycle diagrams, marked all unimplemented features as *(planned)*.
+- **CI**: release artifacts now correctly marked as `draft:false`; alpha/beta/rc releases
+  automatically flagged as pre-release via Codeberg API.
 
 ---
 
