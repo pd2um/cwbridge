@@ -63,7 +63,7 @@
 - Types ITU dot-dash notation characters (`.` and `-`) via keyboard HID
 - Letter spacing (gap > 2× dit): inserts a space
 - Word spacing (gap > 5× dit): inserts ` / `
-- Useful for logging, QSO recording, or CW practice software that accepts text input
+- Useful for CW practice software that accepts dot-dash text input, or for visualising your own keying
 
 #### Morse Decode Emulation
 
