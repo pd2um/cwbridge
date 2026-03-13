@@ -53,8 +53,6 @@ Pin 2  →  Right paddle / dah (closes to GND when pressed)
 GND    →  Key common
 ```
 
-> **Note:** avoid using D6/D7 for paddle connections — those pins are hardwired to the TX/RX LEDs on the XIAO SAMD21 and will cause them to blink with every keypress.
-
 A 3.5 mm or 6.35 mm stereo jack works well. Tip = dit, ring = dah, sleeve = GND.
 
 ### On-device sidetone wiring (DAC + PAM8403)

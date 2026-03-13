@@ -23,8 +23,8 @@
 
 #### Primary Morse Key Inputs
 
-- **Pin 6**: Left paddle / Straight key / Dit
-- **Pin 7**: Right paddle / Dah
+- **Pin 1**: Left paddle / Straight key / Dit (default; configurable at runtime)
+- **Pin 2**: Right paddle / Dah (default; configurable at runtime)
 - **Ground**: Common ground
 
 #### Optional Connections (Future Expansion)
@@ -131,15 +131,12 @@
 
 #### Sidetone Generator
 
-- PWM-based tone generation
+- DAC-based tone generation (DDS with sine wavetable, TC5 timer interrupt at 24 kHz)
 - Configurable parameters:
-  - Frequency: 400-1000 Hz (default 600 Hz)
+  - Frequency: 500-900 Hz (default 550 Hz)
   - Volume: 0-100%
-  - Waveform: Square wave (PWM)
-- Output via:
-  - Small speaker (8Ω, 0.5W)
-  - Piezo buzzer
-  - Headphone output (with proper circuit)
+  - Waveform: Sine wave
+- Output via A0/DAC0 → RC filter → PAM8403 amplifier → 8 Ω speaker (BTL)
 
 #### Audio Control
 
@@ -200,7 +197,7 @@ struct CWBridgeConfig {
     
     // Audio
     bool sidetoneEnabled;
-    uint16_t sidetoneFrequency;   // 400-1000 Hz (default 550)
+    uint16_t sidetoneFrequency;   // 500-900 Hz (clamped by AudioModule, default 550)
     uint8_t sidetoneVolume;       // 0-100% (default 50)
     
     // LED
@@ -315,14 +312,14 @@ cwbridge/
 │   ├── ModuleInterface.h     # Base interface for all modules
 │   ├── InputHandler.h        # Paddle/key detection
 │   ├── HIDModule.h           # USB HID emulation (done)
-│   ├── AudioModule.h         # Audio feedback module (partial)
+│   ├── AudioModule.h         # Audio feedback module (done)
 │   └── LEDModule.h           # LED feedback module (done)
 ├── src/
 │   ├── main.cpp              # Main program with module manager
 │   ├── InputHandler.cpp      # Input detection implementation
 │   ├── HIDModule.cpp         # HID emulation implementation (done)
-│   ├── AudioModule.cpp       # Audio module skeleton (ready for PWM)
-│   └── LEDModule.cpp         # LED module skeleton (ready for patterns)
+│   ├── AudioModule.cpp       # Audio module (DAC/DDS, TC5 ISR)
+│   └── LEDModule.cpp         # LED module (element blink + idle breathing)
 └── platformio.ini            # Build configuration
 
 ```
@@ -346,10 +343,10 @@ graph TB
     Config --> Serial
     
     subgraph InputHandler["InputHandler"]
-        Pin6[Pin 6 - Left Paddle]
-        Pin7[Pin 7 - Right Paddle]
-        Pin6 --> Debounce[Debounce]
-        Pin7 --> Debounce
+        Pin1[Pin 1 - Left Paddle]
+        Pin2[Pin 2 - Right Paddle]
+        Pin1 --> Debounce[Debounce]
+        Pin2 --> Debounce
         Debounce --> EdgeDetect[Edge Detection]
         EdgeDetect --> KeyEvent[KeyEvent Generator]
     end
@@ -497,8 +494,8 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     subgraph Hardware
-        P1[Pin 6<br/>Left Paddle]
-        P2[Pin 7<br/>Right Paddle]
+        P1[Pin 1<br/>Left Paddle]
+        P2[Pin 2<br/>Right Paddle]
         P3[GND]
     end
     
@@ -764,7 +761,7 @@ flowchart TD
 | `set debounce` | 1-50 | Debounce time in milliseconds | `set debounce 10` |
 | `set reverse` | 0\|1 | Reverse paddle mapping | `set reverse 1` |
 | `set audio` | 0\|1 | Enable/disable audio module | `set audio 1` |
-| `set freq` | 400-1000 | Audio frequency in Hz | `set freq 700` |
+| `set freq` | 500-900 | Audio frequency in Hz | `set freq 700` |
 | `set volume` | 0-100 | Audio volume percentage | `set volume 80` |
 | `set led` | 0\|1 | Enable/disable LED module | `set led 1` |
 | `set sidetone` | 0\|1 | Enable/disable sidetone | `set sidetone 1` |

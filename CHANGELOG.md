@@ -11,6 +11,7 @@ Components are versioned independently:
 
 | Web | Firmware | Sidetone | Config struct | Notes |
 |-----|----------|----------|---------------|-------|
+| 1.6.0 | 1.6.0 | 1.6.0 | v26-byte | Documentation fix: removed incorrect hardware note, corrected pin defaults and audio implementation details |
 | 1.6.0 | 1.6.0 | 1.6.0 | v26-byte | Stable release of Morse decode updates and iambic decode fixes |
 | 1.6.0-alpha | 1.6.0-alpha.1 | 1.6.0-alpha | v26-byte | Firmware-only fix: Morse decode keeps consecutive dah elements in one character |
 | 1.6.0-alpha | 1.6.0-alpha | 1.6.0-alpha | v26-byte | Added Morse decode emulation mode (decoded text output) |
@@ -22,6 +23,26 @@ Components are versioned independently:
 | 1.4.0 | ≥ 1.3.0 | ≥ 1.4.0 | v26-byte | Presets, PWA, responsive, CI overhaul; sidetone auto-config |
 | 1.3.0 | 1.3.0 | 1.3.0 | v26-byte | CWBridge rename — all components in sync |
 | 1.2.0 | 1.2.0 | 1.2.0 | v26-byte | Initial KeyBridge release |
+
+---
+
+## [docs 1.6.1] — 2026-03-13
+
+### Fixed
+
+- **README**: removed incorrect note claiming D6/D7 are hardwired to the TX/RX LEDs.
+  The TX\_LED (PA19) and RX\_LED (PA18) are separate MCU pins not exposed on the header;
+  D6/D7 are ordinary GPIO/UART pins. The LED activity visible during Morse decode output
+  is caused by USB HID report transmission, not by paddle GPIO state.
+- **ARCHITECTURE.md**: corrected default paddle pin numbers from Pin 6/7 to Pin 1/2 in
+  all three locations (Physical Connections section, main system diagram, data-flow diagram).
+- **ARCHITECTURE.md**: corrected audio sidetone description from PWM/square-wave to
+  DAC-based DDS (TC5 ISR, sine wavetable on A0/DAC0).
+- **ARCHITECTURE.md**: corrected sidetone frequency range from 400–1000 Hz to 500–900 Hz;
+  default from 600 Hz to 550 Hz (matching `Config.h`).
+- **ARCHITECTURE.md**: updated stale source-file comments that described AudioModule as
+  a PWM skeleton; it is a fully implemented DAC/DDS module.
+- **include/Config.h**: removed the same incorrect D6/D7 LED comment.
 
 ---
 
