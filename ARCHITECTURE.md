@@ -16,7 +16,6 @@
 - **USB**: Native USB 2.0
 - **GPIO**: 11 digital I/O pins
 - **ADC**: 10-bit, up to 6 channels
-- **PWM**: Multiple channels available
 - **Form Factor**: 20x17.5mm
 
 ### Physical Connections
@@ -34,8 +33,7 @@
 
 ### Connector Types
 
-- **Primary**: 3.5mm (1/8") stereo/mono jack
-- **Alternative**: 6.35mm (1/4") jack adapter
+- **Key input**: 3.5mm (1/8") stereo/mono jack (3.5mm → 6.25mm adapter for 1/4" plugs)
 - **Power/Data**: USB-C
 
 ## Core Features
@@ -49,19 +47,17 @@
 - Configurable key mapping per paddle/key
 - Support for:
   - Standard ASCII characters
-  - Function keys (F1-F12)
-  - Modifier keys
-  - Media keys (optional)
+  - Function keys (F1-F24)
+  - Modifier keys (Ctrl, Alt, Shift, GUI)
 
 #### Mouse Emulation
 
 - Left/right button clicks
 - Configurable button mapping
 
-#### Gamepad/Joystick Emulation (Future)
+#### Gamepad Emulation *(planned)*
 
-- Button mapping
-- Useful for gaming applications
+- Enum value reserved (`EMULATION_GAMEPAD = 2`); not yet implemented
 
 #### Morse Text Emulation
 
@@ -92,31 +88,12 @@
 - **Ultimatic**: Priority to last paddle pressed
 - **Bug Mode**: Right paddle as straight key, left paddle as automatic dit generator
 
-#### Dual Paddle Support
-
-- Independent left/right paddle detection
-- Squeeze detection
-- Timing-based dit/dah generation
-
 ### 3. Keyer Features
 
-#### Speed Control
-
-- WPM (Words Per Minute) setting: 5-60 WPM
-- Adjustable via:
-  - Web configurator
-  - Serial commands
-- Real-time speed adjustment
-
-#### Timing
-
-- Standard PARIS timing: dit duration = 1200 / WPM ms
-- Letter and word spacing use standard ITU ratios (3× and 7× dit)
-
-#### Memory Keyer *(planned)*
-
-- Store and replay pre-recorded messages (CQ calls, contest exchanges, etc.)
-- Not yet implemented
+- Speed: 5–60 WPM, adjustable via serial commands or web configurator
+- Timing: PARIS standard (dit = 1200 / WPM ms); ITU letter/word spacing (3× and 7× dit)
+- Adaptive dit timing: auto-adjusts from measured keypresses in Morse text/decode modes
+- Memory Keyer *(planned)*: store and replay messages (CQ calls, contest exchanges, etc.)
 
 ### 4. Audio Feedback
 
@@ -132,8 +109,9 @@
 #### Audio Control
 
 - Enable/disable via configuration
-- Volume control via potentiometer or config
-- Pitch adjustment
+- Volume control via `set volume` command (0–100%)
+- Pitch adjustment via `set freq` command (400–1000 Hz)
+- Potentiometer control *(planned)*
 
 ### 5. Visual Feedback
 
@@ -221,9 +199,9 @@ struct CWBridgeConfig {
 ##### Serial Configuration
 
 - USB CDC Serial port
-- AT-style command interface
+- Plain-text command interface (`set`, `get`, `profile`, etc.)
 - Human-readable commands
-- JSON configuration export/import
+- KB1 string export/import (`export` / `import <KB1:...>`)
 
 ##### Hardware Configuration
 
@@ -231,26 +209,9 @@ struct CWBridgeConfig {
 
 ### 7. Operating Modes
 
-#### Normal Operation Mode
+#### Normal Operation
 
-- Standard morse key input
-- USB HID output
-- Audio sidetone
-- LED feedback
-
-#### Configuration Mode
-
-- Triggered by long key press (>2s) at startup
-- LED indicator: Amber
-- Waits for web configurator connection
-- Exits on short key press or configurator close
-
-#### Test Mode
-
-- Accessible from configurator
-- Echo inputs to serial/web interface
-- Timing visualization
-- Diagnostic information
+- Standard morse key input → USB HID output + audio sidetone + LED feedback
 
 #### Morse Decode Mode
 
@@ -261,35 +222,15 @@ struct CWBridgeConfig {
 #### Beacon Mode *(planned)*
 
 - Automatic message transmission at configurable intervals
-- Not yet implemented
 
 #### Audio-Input Decoder *(planned)*
 
 - Decode Morse from audio input (microphone/line-in) to text
-- Not yet implemented
 
-### 8. Training Features (Future Expansion)
+### 8. Training Features *(planned)*
 
-#### Character Recognition
-
-- Track sent characters
-- Display on serial console
-- Speed calculation
-- Error detection
-
-#### Training Modes
-
-- **Koch Method**: Progressive character introduction
-- **Random Groups**: Practice with 5-character groups
-- **Common Words**: Real word practice
-- **QSO Simulation**: Practice conversations
-
-#### Performance Metrics
-
-- Current WPM
-- Average WPM
-- Accuracy percentage
-- Session statistics
+- Character recognition, tracking sent characters and WPM/accuracy
+- Koch method, random groups, QSO simulation practice modes
 
 ## Software Architecture
 
@@ -486,82 +427,9 @@ flowchart LR
     style USB fill:#87CEEB
 ```
 
-### Module Lifecycle
-
-Module lifecycle:
-
-```mermaid
-stateDiagram-v2
-    [*] --> Registered: registerModule()
-    Registered --> Initializing: begin(config)
-    Initializing --> Disabled: moduleEnabled = false
-    Initializing --> Enabled: Initialization Success
-    Initializing --> Error: Initialization Failed
-    
-    Enabled --> Disabled: setEnabled(false)
-    Disabled --> Enabled: setEnabled(true)
-    
-    state Enabled {
-        [*] --> Idle
-        Idle --> Processing: handleEvent()
-        Processing --> Idle: event handled
-        Idle --> Updating: update() called
-        Updating --> Idle: update complete
-    }
-    
-    Enabled --> Reconfiguring: onConfigUpdate()
-    Reconfiguring --> Enabled: config applied
-    
-    Disabled --> [*]: destroy
-    Error --> [*]: destroy
-```
-
 ### Adding New Modules
 
-To add a new module:
-
-```mermaid
-flowchart TD
-    Start([Add New Module]) --> Step1[1. Create MyModule.h/.cpp<br/>extends ModuleInterface]
-    Step1 --> Step2[2. Implement required methods:<br/>begin, update, handleEvent,<br/>onConfigUpdate, getName]
-    Step2 --> Step3[3. Add parameters to<br/>Config.h struct]
-    Step3 --> Step4[4. Update DEFAULT_CONFIG<br/>in Config.h]
-    Step4 --> Step5[5. Include MyModule.h<br/>in main.cpp]
-    Step5 --> Step6[6. Create instance:<br/>MyModule myModule]
-    Step6 --> Step7["7. Register in setup():<br/>registerModule(&myModule)"]
-    Step7 --> Done([Module active])
-    
-    Done --> Auto1[Automatically receives events]
-    Done --> Auto2[Automatically gets updates]
-    Done --> Auto3[Configuration managed]
-    
-    style Start fill:#87CEEB
-    style Done fill:#90EE90
-    style Auto1 fill:#FFFACD
-    style Auto2 fill:#FFFACD
-    style Auto3 fill:#FFFACD
-```
-
-### State Machine
-
-```text
-┌─────────────┐
-│   STARTUP   │
-└──────┬──────┘
-       │
-       ├──[Power on]──────> NORMAL_MODE
-       │                        │
-       │                        ├──> INPUT_HANDLER
-       │                        ├──> MODULE_MANAGER
-       │                        ├──> USB_HID
-       │                        └──> FEEDBACK
-       │
-       └──[Future: Long press]──> CONFIG_MODE
-                                    │
-                                    ├──> WEB_INTERFACE
-                                    ├──> PARAMETER_UPDATE
-                                    └──[Exit]──> NORMAL_MODE
-```
+To add a new module: create `MyModule.h/.cpp` implementing `ModuleInterface` (required methods: `begin`, `update`, `handleEvent`, `onConfigUpdate`, `getName`), add any new config fields to `Config.h`, include and instantiate it in `main.cpp`, and register it with `registerModule(&myModule)` in `setup()`. It will then automatically receive events and config updates.
 
 ## Current Implementation Status
 
@@ -831,15 +699,14 @@ The browser encodes the form values back into the same 28-byte layout, computes 
 
 - **Active**: ~50-100mA @ 5V
 - **Idle**: ~20-30mA
-- **Config Mode**: ~60-120mA
 
 ### Power Budget (USB 2.0: 500mA max)
 
 - SAMD21 core: ~30mA
 - USB communication: ~10mA
-- LED: ~20mA (if RGB)
-- Audio amplifier: ~50mA (if external)
-- **Total**: ~110mA (well within limit)
+- LED: ~5mA (single yellow LED)
+- Audio amplifier: ~50mA (if PAM8403 + speaker connected)
+- **Total**: ~95mA (well within limit)
 
 ## Development Priorities
 
