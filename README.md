@@ -45,6 +45,12 @@ That's it — no drivers, no build tools, no software to install.
 - Morse straight key or iambic paddle
 - USB-C cable
 
+**Optional — on-device sidetone speaker:**
+
+- PAM8403 stereo amplifier module (3 W, 5 V)
+- 8 Ω speaker
+- 1 kΩ resistor + 100 nF capacitor (RC filter between DAC and amp input)
+
 ### Wiring
 
 ```text
